@@ -184,7 +184,7 @@ class MockHub {
         publish('bridge/info', home['info']);
         answer({'id': p['id']});
       case 'group/add':
-        final id = groups.fold<int>(0, (m, g) => (g as Map)['id'] as int > m ? g['id'] as int : m) + 1;
+        final id = p['id'] as int? ?? groups.fold<int>(0, (m, g) => (g as Map)['id'] as int > m ? g['id'] as int : m) + 1;
         groups.add(<String, dynamic>{'id': id, 'friendly_name': p['friendly_name'], 'members': <dynamic>[], 'scenes': <dynamic>[]});
         (((home['info'] as Map)['config'] as Map)['groups'] as Map)['$id'] = <String, dynamic>{'friendly_name': p['friendly_name']};
         publish('bridge/groups', groups);
@@ -195,7 +195,15 @@ class MockHub {
         answer({});
       case 'group/members/add' || 'group/members/remove':
         final list = _group(p['group'])!['members'] as List..removeWhere((m) => (m as Map)['ieee_address'] == p['device']);
-        if (path.endsWith('add')) list.add({'ieee_address': p['device'], 'endpoint': 11});
+        if (path.endsWith('add')) {
+          list.add({'ieee_address': p['device'], 'endpoint': 11});
+          // Scenes a light kept from a deleted room with this number return.
+          final g = _group(p['group'])!, shown = g['scenes'] as List;
+          for (final k in _scenes.keys) {
+            final [gid, sid, ieee] = k.split('/');
+            if (gid == '${g['id']}' && ieee == p['device'] && !shown.any((s) => '${(s as Map)['id']}' == sid)) shown.add({'id': int.parse(sid), 'name': 'Leftover'});
+          }
+        }
         publish('bridge/groups', groups);
         answer({});
       case 'device/rename' || 'group/rename':

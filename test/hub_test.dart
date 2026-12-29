@@ -132,6 +132,55 @@ void main() {
     }
   });
 
+  test('a new room never starts with the scenes of a deleted one', () async {
+    final left = dev('Ceiling Left');
+    Future<Group> make(String name) async {
+      final id = await hub.addGroup(name);
+      await until(() => hub.group(id) != null);
+      await hub.setMember(hub.group(id)!, left, true);
+      await until(() => hub.group(id)!.memberIds.contains(left.ieee));
+      return hub.group(id)!;
+    }
+
+    final old = await make('Old room');
+    await hub.saveScene(old, Recipe(name: 'Green', looks: {left.ieee: const Look(brightness: 90, xy: Xy(.17, .7))}));
+    final scene = hub.group(old.id)!.scenes.single.id;
+    await hub.removeGroup(hub.group(old.id)!);
+    expect(server.scene(old.id, scene, left.ieee), isNull, reason: 'cleared from the light too');
+    await until(() => hub.group(old.id) == null);
+    final fresh = await make('New room');
+    expect(fresh.id, isNot(old.id));
+    expect(hub.scenes(fresh), isEmpty);
+  });
+
+  test('a light tried out while off keeps its old color', () async {
+    final left = dev('Ceiling Left');
+    server.state('Ceiling Left').addAll({'state': 'OFF', 'color_temp': 400, 'color_mode': 'color_temp', 'brightness': 77});
+    server.publish('Ceiling Left', server.state('Ceiling Left'));
+    await until(() => !hub.isOn(left) && hub.stateOf(left)['brightness'] == 77);
+    final before = Look.fromState(left, hub.stateOf(left));
+    await hub.applyLook(left, const Look(xy: Xy(.17, .7)));
+    await until(() => server.state('Ceiling Left')['color_mode'] == 'xy');
+    await hub.putBack(left, before);
+    await until(() => server.state('Ceiling Left')['state'] == 'OFF');
+    expect(server.state('Ceiling Left')['color_mode'], 'color_temp');
+    expect(server.state('Ceiling Left')['color_temp'], 400);
+    expect(server.state('Ceiling Left')['brightness'], 77);
+  });
+
+  test('after a scene made elsewhere the app shows what the light really does', () async {
+    server.ignoresSceneColor.add('Ceiling Left');
+    final left = dev('Ceiling Left');
+    await hub.saveScene(room(), Recipe(name: 'Green', looks: {left.ieee: const Look(brightness: 90, xy: Xy(.17, .7))}));
+    final id = hub.activeScene[1]!;
+    await hub.request('group/options', {'id': 'Living Room', 'options': {'lantern_scenes': ''}});
+    await until(() => hub.recipes(room()).isEmpty);
+    await hub.applyLook(left, const Look(mired: 400));
+    await until(() => server.really('Ceiling Left')['color_mode'] == 'color_temp');
+    await hub.recall(room(), id);
+    await until(() => hub.stateOf(left)['brightness'] == 90 && hub.stateOf(left)['color_mode'] == 'color_temp');
+  });
+
   test('a light that follows scenes is not sent everything twice', () async {
     final left = dev('Ceiling Left');
     await hub.saveScene(room(), Recipe(name: 'Red', looks: {left.ieee: const Look(brightness: 90, xy: Xy(.6, .35))}));

@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -113,7 +114,7 @@ class Hub extends ChangeNotifier {
     if (!loaded || status != LinkStatus.online) return;
     if (_askedLights != null && now.difference(_askedLights!) < const Duration(minutes: 1)) return;
     _askedLights = now;
-    unawaited(_ask([for (final d in devices) if (d.power?.readable ?? false) (d, d.power!.property)]));
+    unawaited(readLights([for (final d in devices) if (d.isLight) d]));
   }
 
   /// Read slow counters such as filter age and running time. Battery devices
@@ -126,6 +127,21 @@ class Hub extends ChangeNotifier {
           for (final e in d.exposes)
             if (e.readable && !e.settable && const {'device_age', 'filter_age', 'pm25'}.contains(e.name)) (d, e.property),
     ]));
+  }
+
+  /// Ask lights what they are really showing.
+  Future<void> readLights(Iterable<Device> lights) async {
+    for (final d in lights.toList()) {
+      final look = {
+        for (final e in [d.power, d.brightness, if (!d.hasColor) d.colorTemp])
+          if (e != null && e.readable) e.property: '',
+        if (d.hasColor) d.colorProperty!: '',
+      };
+      if (look.isEmpty) continue;
+      if (_link?.isOpen != true) return;
+      _link!.send('${d.name}/get', look);
+      await Future<void>.delayed(gap);
+    }
   }
 
   Future<void> _ask(List<(Device, String)> questions) async {
@@ -352,12 +368,7 @@ class Hub extends ChangeNotifier {
     unawaited(() async {
       await Future<void>.delayed(gap * 7 + after);
       final asked = [for (final i in expected.keys) if (current(i)) ?device(i)].where((d) => d.power?.readable ?? false).toList();
-      await _ask([
-        for (final d in asked) ...[
-          (d, d.power!.property),
-          if (colorOk != null && expected[d.ieee]!) ?switch (d.colorProperty ?? d.colorTemp?.property) { final p? => (d, p), _ => null },
-        ],
-      ]);
+      await readLights(asked);
       await Future<void>.delayed(gap * 6);
       for (final d in asked) {
         if (current(d.ieee) && (isOn(d) != expected[d.ieee] || !(colorOk?.call(d) ?? true))) {
@@ -371,7 +382,7 @@ class Hub extends ChangeNotifier {
   /// Models found to bring back a scene's brightness but not its color.
   final Set<String> _ignoreSceneColor = {};
   static String _kind(Device d) => '${d.vendor}/${d.model}'.toLowerCase();
-  bool _followsScenes(Device d) => !_kind(d).startsWith('third reality/') && !_ignoreSceneColor.contains(_kind(d));
+  bool _followsScenes(Device d) => !const ['third reality/', 'ikea/'].any(_kind(d).startsWith) && !_ignoreSceneColor.contains(_kind(d));
 
   /// A newer command for a light makes waiting checks on it pointless.
   void _dropChecks(Iterable<String> ieees) {
@@ -414,6 +425,20 @@ class Hub extends ChangeNotifier {
     }
   }
 
+  /// Back to how a light was before it was tried out. A light that was off
+  /// keeps the color it was last given, and would come on in that next time, so
+  /// it gets its old color back before it goes off.
+  Future<void> putBack(Device d, Look before) async {
+    if (!before.on && isOn(d)) {
+      final trying = applyLook(d, before.withEffect(null), transition: 0);
+      final turn = _lookTurn[d.ieee];
+      await trying;
+      await Future<void>.delayed(gap * 2);
+      if (_lookTurn[d.ieee] != turn) return;
+    }
+    await applyLook(d, before, transition: .3);
+  }
+
   // ---- Scenes ----
 
   /// The scenes in the lights, plus any that only exist as a recipe because no
@@ -445,7 +470,13 @@ class Hub extends ChangeNotifier {
     _forgetScenes(g.memberIds);
     activeScene[g.id] = sceneId;
     notifyListeners();
-    if (recipe == null) return;
+    if (recipe == null) {
+      // Zigbee2MQTT only assumes what a scene did, and not every light does it.
+      final turns = {for (final d in controllable(g)) d.ieee: _lookTurn[d.ieee]};
+      await Future<void>.delayed(gap * 8);
+      await readLights(controllable(g).where((d) => _lookTurn[d.ieee] == turns[d.ieee]));
+      return;
+    }
 
     for (final d in members(g)) {
       final look = recipe.looks[d.ieee];
@@ -566,9 +597,27 @@ class Hub extends ChangeNotifier {
   Future<void> removeDevice(Device d, {bool force = false}) =>
       request('device/remove', {'id': d.ieee, if (force) 'force': true}, timeout: const Duration(seconds: 30));
 
-  Future<int> addGroup(String name) async => (await request('group/add', {'friendly_name': name}))['id'] as int;
+  /// Zigbee2MQTT would hand out the number of a deleted room again, and lights
+  /// may still hold that room's scenes. So pick a number not used before.
+  Future<int> addGroup(String name) async {
+    final random = Random();
+    int id;
+    do {
+      id = 1000 + random.nextInt(50000);
+    } while (group(id) != null);
+    return (await request('group/add', {'friendly_name': name, 'id': id}))['id'] as int;
+  }
+
   Future<void> renameGroup(Group g, String to) => request('group/rename', {'from': g.name, 'to': to});
-  Future<void> removeGroup(Group g) => request('group/remove', {'id': g.name});
+  Future<void> removeGroup(Group g) async {
+    // Lights keep a deleted room's scenes, and have little room for others.
+    for (final s in g.scenes) {
+      _link?.send('${g.name}/set', {'scene_remove': s.id});
+      await Future<void>.delayed(gap * 2);
+    }
+    await request('group/remove', {'id': g.name}, timeout: const Duration(seconds: 40));
+  }
+
   Future<void> setMember(Group g, Device d, bool member) =>
       request('group/members/${member ? 'add' : 'remove'}', {'group': g.name, 'device': d.ieee}, timeout: const Duration(seconds: 25));
 

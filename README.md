@@ -35,7 +35,7 @@ Some lights have room for only a few scenes. When one refuses, the app
 remembers that and sets that light itself whenever the scene is used.
 
 Others accept a scene but bring back only its brightness, not its color (Third
-Reality bulbs do). The app sets those itself too. It also asks every light for
+Reality and IKEA bulbs do). The app sets those itself too. It also asks every light for
 its color after a scene, so it finds other models that do this.
 
 Started from a remote, a scene therefore shows its colors but not its
@@ -49,6 +49,9 @@ together, Zigbee2MQTT starts the animation and then stops it with the color.
 A room command goes out once, to all lights together, and none confirms it.
 The app asks each light afterwards and repeats the command for any that missed
 it.
+
+New rooms get a number that was not used before. Lights keep the scenes of
+deleted rooms, and those would otherwise turn up in a new room.
 
 ## Internet use
 

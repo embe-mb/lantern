@@ -76,8 +76,8 @@ class _SceneEditorState extends State<SceneEditor> {
   Future<void> _showForeign(SceneRef s) async {
     _loading = true;
     _touched = true;
-    await _hub!.recall(_group!, s.id);
-    await Future<void>.delayed(const Duration(milliseconds: 2500));
+    await _hub!.recall(_group!, s.id); // reads the lights when it is done
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
     if (!mounted) return;
     setState(() {
       _readLights();
@@ -106,7 +106,7 @@ class _SceneEditorState extends State<SceneEditor> {
   void _putBack() {
     if (!_touched) return;
     for (final d in _lights) {
-      if (_before[d.ieee] case final l?) unawaited(_hub!.applyLook(d, l, transition: .3));
+      if (_before[d.ieee] case final l?) unawaited(_hub!.putBack(d, l));
     }
   }
 
