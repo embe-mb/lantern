@@ -8,6 +8,7 @@ import 'package:lantern/core/connection.dart';
 import 'package:lantern/core/models.dart';
 import 'package:lantern/core/release_notes.dart';
 import 'package:lantern/core/scenes.dart';
+import 'package:lantern/core/z2m_update.dart';
 
 import '../tool/mock_hub.dart' show MockHub;
 
@@ -183,5 +184,16 @@ void main() {
       n.retryUnread();
       expect((await n.about(dev('Hallway'), info('Hallway'))).unread, isFalse);
     });
+  });
+
+  test('Zigbee2MQTT\'s changes are cut down to the devices at home', () {
+    final r = [Z2mRelease('2.14.4', '', File('test/fixtures/z2m_release.md').readAsStringSync())];
+    final c = changesFor(r, [for (final d in home.devices.cast<Json>()) Device(d)]);
+    expect(c, contains('IKEA STARKVIND: report fan speed percentage correctly in auto mode'));
+    expect(c, contains('Philips Hue: fix color commands being dropped for groups with white-only lights'));
+    expect(c, contains('Third Reality 3RCB01057Z: fix color temp range'));
+    expect(c.where((t) => t.contains('3RSP02028BZ') || t.contains('LED2410R5') || t.contains('929003736801')), isEmpty);
+    expect(c.length, lessThan(12));
+    expect(newerReleases('[]', '2.13.0-dev'), isEmpty);
   });
 }

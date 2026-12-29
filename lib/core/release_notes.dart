@@ -93,7 +93,7 @@ class UpdateInfo {
 }
 
 class ReleaseNotes {
-  ReleaseNotes({Future<String> Function(String url)? fetch}) : _fetch = fetch ?? _httpGet;
+  ReleaseNotes({Future<String> Function(String url)? fetch}) : _fetch = fetch ?? httpGet;
   final Future<String> Function(String url) _fetch;
   final Map<String, Future<String>> _pages = {};
 
@@ -465,7 +465,7 @@ String _strip(String html) => html
     .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')
     .split('\n').map((l) => l.trim()).join('\n').trim();
 
-Future<String> _httpGet(String url) async {
+Future<String> httpGet(String url) async {
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 10)
     ..userAgent = 'Mozilla/5.0 (Android)';

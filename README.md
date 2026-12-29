@@ -14,6 +14,8 @@ bridge, bridge emulator, cloud or account.
   own pages; for other brands from Zigbee2MQTT's firmware lists. When a maker
   has published nothing, the app says that. It also says when a maker lists a
   version that cannot be installed over Zigbee, as with IKEA's Matter bulbs.
+- **Updates Zigbee2MQTT itself**, for installations made with git. The app shows
+  what a new release changes for the devices you own.
 - Pairing, naming, removing and settings for any device Zigbee2MQTT knows.
 
 ## What it needs
@@ -55,9 +57,29 @@ it.
 New rooms get a number that was not used before. Lights keep the scenes of
 deleted rooms, and those would otherwise turn up in a new room.
 
+## How Zigbee2MQTT is updated
+
+It has no command for this, so the app gives it a small extension
+(`assets/lantern_update.cjs`) that:
+
+1. downloads, builds and test-loads the release in a separate folder, while
+   everything keeps working;
+2. backs up the settings and device list to `data/lantern_update`, stops
+   Zigbee2MQTT and switches the files;
+3. puts the old version back if the new one does not start, also after a power
+   cut halfway.
+
+The app removes the extension once you have seen the result. It refuses while a
+device is being updated, for changed or development versions, and for a new main
+version (3.0), which needs its instructions read. Something must start Zigbee2MQTT again when it stops,
+such as a service or a script that loops. Docker, the Home Assistant add-on and
+systemd services of type `notify` cannot be updated this way; the app says what
+to do instead. Tested on Windows; the steps are the same on Linux, but not tried.
+
 ## Internet use
 
-Only the release notes, and only when you look at a device's firmware. The app
+The list of Zigbee2MQTT releases on GitHub, at most twice a day, and release
+notes when you look at a device's firmware. For those the app
 reads philips-hue.com, ikea.com or thirdreality.com if you have a device of that
 make, the public Matter ledger (on.dcl.csa-iot.org) for IKEA's Matter bulbs, and
 Zigbee2MQTT's firmware lists on GitHub for other brands.

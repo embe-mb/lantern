@@ -37,7 +37,7 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final hub = HubScope.of(context);
-    final updates = hub.withUpdates.length;
+    final updates = hub.withUpdates.length + (hub.newerZ2m.isEmpty ? 0 : 1);
     final bridgeDown = hub.status != LinkStatus.online;
     return Scaffold(
       body: Column(children: [
@@ -49,7 +49,7 @@ class _ShellState extends State<Shell> {
               child: ListTile(
                 dense: true,
                 leading: const Icon(Icons.cloud_off),
-                title: Text(hub.status == LinkStatus.unauthorized ? 'Zigbee2MQTT no longer accepts the token' : 'Reconnecting to Zigbee2MQTT…'),
+                title: Text(hub.status == LinkStatus.unauthorized ? 'Zigbee2MQTT no longer accepts the token' : (hub.z2mUpdate?.switching ?? false) ? 'Zigbee2MQTT is switching to its new version…' : 'Reconnecting to Zigbee2MQTT…'),
                 trailing: TextButton(onPressed: hub.resume, child: const Text('Try now')),
               ),
             ),

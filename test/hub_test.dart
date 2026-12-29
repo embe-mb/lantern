@@ -249,4 +249,41 @@ void main() {
     h.connect(ServerAddress(Uri.parse('http://127.0.0.1:${locked.port}'), token: 'secret'));
     await until(() => h.loaded);
   });
+
+  group('updating Zigbee2MQTT', () {
+    String releases(List<String> versions) => '[${versions.map((v) => '{"tag_name":"$v","html_url":"https://x/$v","body":"","draft":false,"prerelease":false}').join(',')}]';
+    Future<Hub> updatable() async {
+      server.updateStep = const Duration(milliseconds: 60);
+      (server.home['info'] as Json)['version'] = '2.13.0';
+      final h = Hub(await SharedPreferences.getInstance(), fetchReleases: (_) async => releases(['2.14.0', '3.0.0', '2.14.4', '2.13.0']), loadUpdater: () async => 'code');
+      addTearDown(h.dispose);
+      h.connect(ServerAddress(Uri.parse('http://127.0.0.1:${server.port}')));
+      await until(() => h.newerZ2m.isNotEmpty);
+      return h;
+    }
+
+    test('goes through, and the updater is taken out again', () async {
+      final h = await updatable();
+      expect(h.newerZ2m.map((r) => r.version), ['3.0.0', '2.14.4', '2.14.0']);
+      await h.updateZ2m('2.14.4');
+      await until(() => h.z2mUpdate!.switching);
+      for (var i = 0; i < 60 && !h.z2mUpdate!.done; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(h.z2mUpdate!.done, isTrue);
+      expect(h.info['version'], '2.14.4');
+      expect(h.newerZ2m.single.version, '3.0.0');
+      await h.dismissZ2mUpdate();
+      expect(h.z2mUpdate, isNull);
+      expect(server.received.map((r) => r.$1), containsAllInOrder(['bridge/request/extension/save', 'bridge/request/lantern_update/start', 'bridge/request/extension/remove']));
+    });
+    test('explains why it cannot, and leaves nothing behind', () async {
+      server.updateBlocked = 'container';
+      final h = await updatable();
+      await expectLater(h.updateZ2m('2.14.4'), throwsA(predicate((e) => '$e'.contains('Docker'))));
+      expect(h.z2mUpdate, isNull);
+      expect(server.received.map((r) => r.$1), isNot(contains('bridge/request/lantern_update/start')));
+      expect(server.received.last.$1, 'bridge/request/extension/remove');
+    });
+  });
 }

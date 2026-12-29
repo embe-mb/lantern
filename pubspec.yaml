@@ -1,7 +1,7 @@
 name: lantern
 description: "Control a Zigbee network through Zigbee2MQTT."
 publish_to: 'none'
-version: 0.3.0+5
+version: 0.4.0+6
 
 environment:
   sdk: ^3.14.2
@@ -20,3 +20,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/lantern_update.cjs

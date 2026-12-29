@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/models.dart';
 import '../core/release_notes.dart';
+import '../core/z2m_update.dart';
 import '../main.dart';
 import 'theme.dart';
 
@@ -37,6 +38,12 @@ class _UpdatesPageState extends State<UpdatesPage> {
       _checked = 0;
       _total = devices.length;
     });
+    try {
+      await hub.checkZ2m(now: true);
+    } catch (_) {
+      // Without internet the devices can still be checked.
+    }
+    if (!mounted) return;
     final silent = <String>[];
     // One at a time: each check wakes the device over the radio.
     for (final d in devices) {
@@ -70,8 +77,9 @@ class _UpdatesPageState extends State<UpdatesPage> {
         // Not a lazy list: the cards are few and differ a lot in height, and
         // one rebuilt above the screen would push everything below it.
         sliver: SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Z2mCard(),
           Row(children: [
-            Expanded(child: Text(waiting.isEmpty ? 'Nothing to update' : '${waiting.length} ${waiting.length == 1 ? 'device has' : 'devices have'} an update', style: text.titleMedium)),
+            Expanded(child: Text(waiting.isEmpty ? 'No device has an update' : '${waiting.length} ${waiting.length == 1 ? 'device has' : 'devices have'} an update', style: text.titleMedium)),
             TextButton(onPressed: checking ? null : _checkAll, child: Text(checking ? 'Checking $_checked of $_total' : 'Check now')),
           ]),
           const SizedBox(height: 8),
@@ -82,6 +90,90 @@ class _UpdatesPageState extends State<UpdatesPage> {
         ])),
       ),
     ]);
+  }
+}
+
+/// Zigbee2MQTT's own update: what is new for this home, and its progress.
+class Z2mCard extends StatefulWidget {
+  const Z2mCard({super.key});
+  @override
+  State<Z2mCard> createState() => _Z2mCardState();
+}
+
+class _Z2mCardState extends State<Z2mCard> {
+  bool _busy = false;
+
+  Future<void> _do(Future<void> Function() work) async {
+    setState(() => _busy = true);
+    await attempt(context, work);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hub = HubScope.of(context);
+    final u = hub.z2mUpdate;
+    final result = u != null && (u.running || u.done || u.failed);
+    final newer = hub.newerZ2m;
+    if (!result && newer.isEmpty) return const SizedBox();
+    final text = Theme.of(context).textTheme;
+    final quiet = text.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final now = hub.info['version'];
+    // The newest one that needs no special steps, if there is any.
+    final to = newer.where((r) => sameSeries(r.version, now)).firstOrNull;
+    final busyDevice = hub.devices.where((d) => hub.update(d)?.updating ?? false).firstOrNull;
+    final changes = to == null ? const <String>[] : changesFor(newer.where((r) => sameSeries(r.version, now)).toList(), hub.devices);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Zigbee2MQTT', style: text.titleLarge),
+            if (result) ...[
+              const SizedBox(height: 8),
+              if (u.running) ...[LinearProgressIndicator(value: u.progress), const SizedBox(height: 8)],
+              Text(u.says),
+              if (!u.running)
+                Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _busy ? null : () => _do(hub.dismissZ2mUpdate), child: const Text('OK'))),
+            ] else ...[
+              Text('Now on $now', style: text.bodyMedium),
+              const SizedBox(height: 14),
+              Text('Version ${(to ?? newer.first).version} is out', style: text.titleSmall),
+              if (to == null)
+                const Padding(padding: EdgeInsets.only(top: 6), child: Text('This is a big change with instructions to read first, so it has to be done on the computer.'))
+              else ...[
+                for (final c in changes) Padding(padding: const EdgeInsets.only(top: 6), child: Text('•  $c')),
+                const SizedBox(height: 8),
+                Text(changes.isEmpty ? 'Nothing in it mentions your devices.' : 'These are the changes that mention your devices, and general notes.', style: quiet),
+              ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => launchUrl(Uri.parse((to ?? newer.first).url), mode: LaunchMode.externalApplication), child: const Text('Read all changes')),
+              ),
+              if (to != null) ...[
+                if (busyDevice != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Wait until ${busyDevice.name} has finished its own update.')),
+                FilledButton.icon(
+                  icon: const Icon(Icons.system_update_alt),
+                  label: Text(_busy ? 'Starting…' : 'Update Zigbee2MQTT'),
+                  onPressed: _busy || busyDevice != null
+                      ? null
+                      : () async {
+                          if (await confirm(context,
+                              title: 'Update Zigbee2MQTT to ${to.version}?',
+                              body: 'Your lights keep working while it is prepared. Then Zigbee2MQTT stops, and nothing can be controlled for a few minutes. If the new version does not start, the old one is put back.\n\n'
+                                  'Zigbee2MQTT must be set up to start again by itself, and the computer has to stay on. You can close the app.',
+                              action: 'Update')) {
+                            await _do(() => hub.updateZ2m(to.version));
+                          }
+                        },
+                ),
+              ],
+            ],
+          ]),
+        ),
+      ),
+    );
   }
 }
 

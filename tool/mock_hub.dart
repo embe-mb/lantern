@@ -31,6 +31,32 @@ class MockHub {
   /// Reality bulbs do. The published state claims the color changed as well.
   final Set<String> ignoresSceneColor = {};
 
+  /// Why the updater cannot work here, and whether the new version starts.
+  String? updateBlocked;
+  bool updateFails = false;
+  Duration updateStep = const Duration(seconds: 2);
+  Json? _updater;
+
+  Future<void> _updateSelf(String to) async {
+    final info = home['info'] as Json, from = info['version'];
+    void say(Json s) => publish('bridge/lantern_update', _updater = {'from': from, 'to': to, 'blocked': null, ...s});
+    for (final step in ['download', 'install', 'build']) {
+      say({'phase': 'preparing', 'step': step});
+      await Future<void>.delayed(updateStep);
+    }
+    say({'phase': 'switching'});
+    _down = true;
+    for (final c in [..._clients]) {
+      await c.close();
+    }
+    await Future<void>.delayed(updateStep);
+    if (!updateFails) info['version'] = to;
+    _updater = {'from': from, 'to': to, 'blocked': null, if (updateFails) ...{'phase': 'failed', 'error': 'Version $from was put back.'} else 'phase': 'done'};
+    _down = false;
+  }
+
+  bool _down = false;
+
   int get port => _server.port;
   List get devices => home['devices'] as List;
   List get groups => home['groups'] as List;
@@ -46,7 +72,7 @@ class MockHub {
   Future<void> start([int port = 0]) async {
     _server = await HttpServer.bind(InternetAddress.anyIPv4, port);
     _server.listen((r) async {
-      if (r.uri.path != '/api') {
+      if (r.uri.path != '/api' || _down) {
         r.response.statusCode = 404;
         return r.response.close();
       }
@@ -63,6 +89,7 @@ class MockHub {
       one('bridge/info', home['info']);
       one('bridge/devices', devices);
       one('bridge/groups', groups);
+      if (_updater != null) one('bridge/lantern_update', _updater);
       states.forEach(one);
     });
   }
@@ -214,6 +241,16 @@ class MockHub {
         publish('bridge/devices', devices);
         publish('bridge/groups', groups);
         answer({});
+      case 'extension/save':
+        publish('bridge/lantern_update', _updater ??= {'phase': 'idle', 'blocked': updateBlocked});
+        answer({});
+      case 'extension/remove':
+        _updater = null;
+        answer({});
+      case 'lantern_update/start':
+        unawaited(_updateSelf('${p['version']}'));
+      case 'lantern_update/clear':
+        publish('bridge/lantern_update', '');
       case 'permit_join':
         answer({'time': p['time']});
       case 'device/ota_update/check':

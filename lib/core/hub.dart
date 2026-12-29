@@ -13,6 +13,7 @@ import 'connection.dart';
 import 'effects.dart';
 import 'models.dart';
 import 'release_notes.dart';
+import 'z2m_update.dart';
 import 'scenes.dart';
 
 class JoinEvent {
@@ -23,13 +24,19 @@ class JoinEvent {
 }
 
 class Hub extends ChangeNotifier {
-  Hub(this.prefs, {ReleaseNotes? notes, this.gap = const Duration(milliseconds: 180)}) : releaseNotes = notes ?? ReleaseNotes() {
+  Hub(this.prefs, {ReleaseNotes? notes, this.fetchReleases, this.loadUpdater, this.gap = const Duration(milliseconds: 180)}) : releaseNotes = notes ?? ReleaseNotes() {
     _order = prefs.getStringList('roomOrder') ?? [];
     _hidden = (prefs.getStringList('hiddenRooms') ?? []).toSet();
   }
 
   final SharedPreferences prefs;
   final ReleaseNotes releaseNotes;
+
+  /// Reads the list of Zigbee2MQTT releases. Without it, none are looked up.
+  final Future<String> Function(String url)? fetchReleases;
+
+  /// Reads the program that updates Zigbee2MQTT, which the app carries along.
+  final Future<String> Function()? loadUpdater;
 
   /// Pause between messages to one light, so a bulb gets each step.
   final Duration gap;
@@ -100,6 +107,7 @@ class Hub extends ChangeNotifier {
     _link?.reconnectNow();
     askLights();
     askMeters();
+    unawaited(checkZ2m());
   }
 
   // ---- Asking: most devices never say when something changed ----
@@ -155,7 +163,11 @@ class Hub extends ChangeNotifier {
   void _onLoaded() {
     askLights();
     askMeters();
-    _meterTimer ??= Timer.periodic(const Duration(minutes: 5), (_) => askMeters());
+    unawaited(checkZ2m());
+    _meterTimer ??= Timer.periodic(const Duration(minutes: 5), (_) {
+      askMeters();
+      checkZ2m();
+    });
   }
 
   void _clear() {
@@ -164,6 +176,7 @@ class Hub extends ChangeNotifier {
     info = {};
     _hasDevices = _hasGroups = false;
     _askedLights = null;
+    z2mUpdate = null;
     _checks.clear();
     _states.clear();
     _available.clear();
@@ -182,6 +195,60 @@ class Hub extends ChangeNotifier {
     super.dispose();
   }
 
+  // ---- Updating Zigbee2MQTT itself ----
+
+  /// Set while the updater is in Zigbee2MQTT, with its last word.
+  Z2mUpdate? z2mUpdate;
+  String? _releases;
+  DateTime? _askedReleases;
+
+  List<Z2mRelease> get newerZ2m => _releases == null ? const [] : newerReleases(_releases!, info['version']);
+
+  /// Looks for a new release, at most twice a day.
+  Future<void> checkZ2m({bool now = false}) async {
+    final last = _askedReleases;
+    if (fetchReleases == null || (!now && last != null && DateTime.now().difference(last) < const Duration(hours: 12))) return;
+    _askedReleases = DateTime.now();
+    try {
+      final list = await fetchReleases!(z2mReleasesUrl);
+      newerReleases(list, '0.0.0'); // Only keep what can be read.
+      _releases = list;
+      notifyListeners();
+    } catch (_) {
+      // No internet: try again in a quarter of an hour.
+      _askedReleases = DateTime.now().subtract(const Duration(hours: 11, minutes: 45));
+      if (now) rethrow;
+    }
+  }
+
+  /// Hands Zigbee2MQTT the updater and starts it. From then on the work goes
+  /// on without the phone.
+  Future<void> updateZ2m(String version) async {
+    if (((info['config'] as Map?)?['advanced'] as Map?)?['enable_external_js'] == false) {
+      throw RequestFailed('Zigbee2MQTT does not accept add-ons, which this needs. Turn on "Enable external JS" in its settings, or update it on the computer.');
+    }
+    final code = await loadUpdater!();
+    await request('extension/save', {'name': updaterFile, 'code': code}, timeout: const Duration(seconds: 30));
+    for (var i = 0; i < 50 && z2mUpdate == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    final hello = z2mUpdate;
+    if (hello == null) throw RequestFailed('The updater did not start in Zigbee2MQTT.');
+    if (hello.blocked != null) {
+      await dismissZ2mUpdate();
+      throw RequestFailed(explainBlocked(hello.blocked));
+    }
+    _send('bridge/request/lantern_update/start', {'version': version});
+  }
+
+  /// Takes the updater out again once its result has been read.
+  Future<void> dismissZ2mUpdate() async {
+    _send('bridge/request/lantern_update/clear', const {});
+    await request('extension/remove', {'name': updaterFile});
+    z2mUpdate = null;
+    notifyListeners();
+  }
+
   // ---- Receiving ----
 
   void _onMessage(String topic, Object? payload) {
@@ -198,6 +265,8 @@ class Hub extends ChangeNotifier {
         _hasGroups = true;
       case 'bridge/info':
         info = (payload as Map).cast<String, dynamic>();
+      case updaterTopic:
+        z2mUpdate = payload is Map ? Z2mUpdate(payload) : null;
       case 'bridge/event':
         _onEvent(payload as Map);
       case 'bridge/logging':

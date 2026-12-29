@@ -1,14 +1,17 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/hub.dart';
+import 'core/release_notes.dart';
+import 'core/z2m_update.dart';
 import 'ui/connect_page.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final hub = Hub(await SharedPreferences.getInstance());
+  final hub = Hub(await SharedPreferences.getInstance(), fetchReleases: httpGet, loadUpdater: () => rootBundle.loadString('assets/$updaterFile'));
   await hub.connectSaved();
   runApp(LanternApp(hub));
 }
