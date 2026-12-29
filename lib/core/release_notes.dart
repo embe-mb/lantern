@@ -23,7 +23,10 @@ class NoteEntry {
 }
 
 class UpdateNotes {
-  const UpdateNotes({this.entries = const [], this.text = '', this.sourceUrl, required this.explanation});
+  const UpdateNotes({this.entries = const [], this.text = '', this.sourceUrl, required this.explanation, this.unread = false});
+
+  /// The maker's page could not be read, so trying again may help.
+  final bool unread;
   final List<NoteEntry> entries;
   final String text;
   final String? sourceUrl;
@@ -61,7 +64,19 @@ class ReleaseNotes {
         Error.throwWithStackTrace(e, s);
       });
 
+  final Map<String, UpdateNotes> _known = {};
+  static String _key(Device d, UpdateInfo u) => '${d.ieee} ${u.latest} ${d.softwareBuild}';
+
+  /// Notes looked up before, at once.
+  UpdateNotes? known(Device d, UpdateInfo u) => _known[_key(d, u)];
+
   Future<UpdateNotes> lookUp(Device d, UpdateInfo u) async {
+    final notes = await _lookUp(d, u);
+    if (!notes.unread) _known[_key(d, u)] = notes;
+    return notes;
+  }
+
+  Future<UpdateNotes> _lookUp(Device d, UpdateInfo u) async {
     final own = _usefulText(u.notes);
     try {
       final platform = huePlatform(u.source);
@@ -88,7 +103,7 @@ class ReleaseNotes {
         );
       }
     } catch (_) {
-      return UpdateNotes(text: own, sourceUrl: huePlatform(u.source) != null ? hueNotesUrl : ikeaNotesUrl, explanation: 'The maker\'s release notes could not be read just now. Check the phone\'s internet connection, or open the page.');
+      return UpdateNotes(text: own, sourceUrl: huePlatform(u.source) != null ? hueNotesUrl : ikeaNotesUrl, unread: true, explanation: 'The maker\'s release notes could not be read just now. Check the phone\'s internet connection, or open the page.');
     }
     final link = RegExp(r'https?://\S+').firstMatch(u.notes)?.group(0);
     return UpdateNotes(

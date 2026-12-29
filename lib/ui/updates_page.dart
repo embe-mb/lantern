@@ -49,7 +49,9 @@ class _UpdatesPageState extends State<UpdatesPage> {
       SliverAppBar.large(title: const Text('Updates')),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        sliver: SliverList.list(children: [
+        // Not a lazy list: the cards are few and differ a lot in height, and
+        // one rebuilt above the screen would push everything below it.
+        sliver: SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(waiting.isEmpty ? 'Nothing to update' : '${waiting.length} ${waiting.length == 1 ? 'device has' : 'devices have'} an update', style: text.titleMedium)),
             TextButton(onPressed: checking ? null : _checkAll, child: Text(checking ? 'Checking $_checked of $_total' : 'Check now')),
@@ -58,7 +60,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
           for (final d in waiting) Padding(padding: const EdgeInsets.only(bottom: 14), child: FirmwareCard(d, key: ValueKey(d.ieee), showName: true)),
           if (current.isNotEmpty) ExpansionTile(title: Text('No update waiting (${current.length})'), children: [for (final d in current) ListTile(title: Text(d.name), trailing: Text(d.softwareBuild))]),
           if (never.isNotEmpty) ExpansionTile(title: Text('Cannot be updated here (${never.length})'), children: [for (final d in never) ListTile(title: Text(d.name), subtitle: Text('Zigbee2MQTT has no update support for ${d.vendor} ${d.model}'))]),
-        ]),
+        ])),
       ),
     ]);
   }
@@ -117,6 +119,7 @@ class _FirmwareCardState extends State<FirmwareCard> {
             Text('What changes', style: text.titleSmall),
             FutureBuilder<UpdateNotes>(
               future: _notes,
+              initialData: hub.releaseNotes.known(d, u),
               builder: (_, s) => s.hasData ? _NotesView(s.data!, retry: () => setState(() => _notesFor = null)) : const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: LinearProgressIndicator()),
             ),
             const SizedBox(height: 14),
@@ -166,7 +169,7 @@ class _NotesView extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: TextButton(style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => launchUrl(Uri.parse(notes.sourceUrl!), mode: LaunchMode.externalApplication), child: const Text('Open the maker\'s page')),
         ),
-      if (notes.explanation.contains('could not be read')) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: retry, child: const Text('Try again'))),
+      if (notes.unread) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: retry, child: const Text('Try again'))),
     ]);
   }
 }

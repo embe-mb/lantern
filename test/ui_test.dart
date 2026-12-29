@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lantern/core/color.dart';
 import 'package:lantern/core/connection.dart';
@@ -7,6 +9,7 @@ import 'package:lantern/core/release_notes.dart';
 import 'package:lantern/main.dart';
 import 'package:lantern/ui/controls.dart';
 import 'package:lantern/ui/device_card.dart';
+import 'package:lantern/ui/updates_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,6 +34,55 @@ void main() {
     expect(m[1].fill, closeTo(.236, .001));
     expect(metersOf(d, {'filter_age': 270000, 'replace_filter': true})[1].value, 'Replace it');
     expect(metersOf(d, {}).single.value, '–', reason: 'nothing heard yet');
+  });
+
+  testWidgets('scrolling the updates never makes them jump', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    t.view.physicalSize = const Size(400, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.runAsync(() async {
+      final server = MockHub.load('test/fixtures/home.json');
+      await server.start();
+      final notes = File('test/fixtures/hue_notes.html').readAsStringSync();
+      final hub = Hub(await SharedPreferences.getInstance(), gap: const Duration(milliseconds: 5), notes: ReleaseNotes(fetch: (_) async => notes));
+      hub.connect(ServerAddress(Uri.parse('http://127.0.0.1:${server.port}')));
+      Future<void> settle([int ms = 300]) async {
+        await Future<void>.delayed(Duration(milliseconds: ms));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+      }
+
+      await settle();
+      await t.pumpWidget(LanternApp(hub));
+      await settle();
+      await t.tap(find.text('Updates').last);
+      await t.pump();
+      await settle();
+      Map<String, double> places() => {
+            for (final e in find.byType(FirmwareCard).evaluate())
+              (e.widget as FirmwareCard).device.name: (e.renderObject! as RenderBox).localToGlobal(Offset(0, (e.renderObject! as RenderBox).size.height)).dy,
+          };
+      for (final dy in [...List.filled(14, -90.0), ...List.filled(14, 90.0)]) {
+        final before = places();
+        final g = await t.startGesture(const Offset(200, 400));
+        await g.moveBy(Offset(0, dy.sign * 20));
+        await g.moveBy(Offset(0, dy));
+        await t.pump();
+        final held = places();
+        await settle(20); // the finger rests; nothing may move under it
+        expect(places(), held);
+        for (final n in held.keys.where(before.containsKey)) {
+          expect((held[n]! - before[n]!).abs(), lessThanOrEqualTo(111), reason: '$n moved further than the finger');
+        }
+        await g.up();
+        await settle(5);
+      }
+      await t.pumpWidget(const SizedBox());
+      hub.dispose();
+      await server.stop();
+    });
+    await t.pump(const Duration(seconds: 5));
   });
 
   testWidgets('leaving the scene editor with back puts the lights back', (t) async {

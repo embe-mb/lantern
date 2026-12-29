@@ -27,11 +27,18 @@ class MockHub {
   final Set<String> missesRoomCommands = {};
   final Map<String, Json> _truth = {};
 
+  /// Lights that take a scene but bring back only its brightness, as Third
+  /// Reality bulbs do. The published state claims the color changed as well.
+  final Set<String> ignoresSceneColor = {};
+
   int get port => _server.port;
   List get devices => home['devices'] as List;
   List get groups => home['groups'] as List;
   Json get states => home['states'] as Json;
   Json state(String name) => states[name] as Json;
+
+  /// What the light is really doing, whatever was published.
+  Json really(String name) => {...state(name), ...?_truth[name]};
   Json? scene(int group, int id, String ieee) => _scenes['$group/$id/$ieee'];
 
   static MockHub load(String file, {String? token}) => MockHub(jsonDecode(File(file).readAsStringSync()) as Json, token: token);
@@ -102,7 +109,10 @@ class MockHub {
     if (p['scene_recall'] case final int id) {
       for (final d in _members(g)) {
         final s = scene(gid, id, d['ieee_address'] as String);
-        if (s != null) _change(d, s);
+        if (s == null) continue;
+        final n = d['friendly_name'] as String;
+        if (ignoresSceneColor.contains(n)) _truth[n] ??= {for (final k in ['color', 'color_temp', 'color_mode']) k: state(n)[k]};
+        _change(d, s);
       }
     } else if (p['scene_remove'] case final int id) {
       _scenes.removeWhere((k, _) => k.startsWith('$gid/$id/'));

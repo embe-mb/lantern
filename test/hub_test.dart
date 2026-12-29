@@ -111,6 +111,38 @@ void main() {
     await until(() => server.state('Reading Lamp')['brightness'] == 50);
   });
 
+  test('a light that ignores the color of a scene gets it anyway', () async {
+    // One the app knows about, and one it has to find out about.
+    for (final (name, groupId) in [('Hallway', 2), ('Ceiling Left', 1)]) {
+      server.ignoresSceneColor.add(name);
+      final light = dev(name);
+      Group g() => hub.group(groupId)!;
+      await hub.saveScene(g(), Recipe(name: 'Cleaning', looks: {light.ieee: const Look(brightness: 254, mired: 160)}));
+      final cleaning = hub.activeScene[groupId]!;
+      await hub.saveScene(g(), Recipe(name: 'Warm', looks: {light.ieee: const Look(brightness: 128, xy: Xy(.608, .3554))}));
+      final warm = hub.activeScene[groupId]!;
+      expect(hub.recipes(g())[warm]!.direct, isEmpty, reason: 'the light says it stored the scene');
+      for (var i = 0; i < 2; i++) {
+        await hub.recall(g(), cleaning);
+        await until(() => server.really(name)['color_temp'] == 160 && server.really(name)['color_mode'] == 'color_temp');
+        await hub.recall(g(), warm);
+        await until(() => server.really(name)['color_mode'] == 'xy' && (server.really(name)['color'] as Map)['x'] == .608);
+        expect(server.really(name)['brightness'], 128);
+      }
+    }
+  });
+
+  test('a light that follows scenes is not sent everything twice', () async {
+    final left = dev('Ceiling Left');
+    await hub.saveScene(room(), Recipe(name: 'Red', looks: {left.ieee: const Look(brightness: 90, xy: Xy(.6, .35))}));
+    server.state('Ceiling Left').addAll({'brightness': 1, 'color_temp': 300, 'color_mode': 'color_temp'});
+    server.received.clear();
+    await hub.recall(room(), hub.activeScene[1]!);
+    await Future<void>.delayed(const Duration(milliseconds: 1700));
+    expect(server.received.where((m) => m.$1 == 'Ceiling Left/get'), isNotEmpty, reason: 'it was checked');
+    expect(server.received.where((m) => m.$1 == 'Ceiling Left/set'), isEmpty);
+  });
+
   test('a scene no light had room for still exists and works', () async {
     server.sceneMemoryFull.addAll(['Ceiling Left', 'Reading Lamp', 'Ceiling Right']);
     await hub.saveScene(room(), Recipe(name: 'Homeless', looks: {dev('Ceiling Left').ieee: const Look(brightness: 33)}));

@@ -346,22 +346,32 @@ class Hub extends ChangeNotifier {
 
   /// A room or scene command is sent once to all, and no light confirms it.
   /// So ask each light afterwards, and repeat it for any that missed it.
-  void _checkLater(Map<String, bool> expected, void Function(Device) repeat, {Duration after = Duration.zero}) {
+  void _checkLater(Map<String, bool> expected, void Function(Device) repeat, {Duration after = Duration.zero, bool Function(Device)? colorOk}) {
     final mine = {for (final i in expected.keys) i: _checks[i] = (_checks[i] ?? 0) + 1};
     bool current(String i) => _checks[i] == mine[i];
     unawaited(() async {
       await Future<void>.delayed(gap * 7 + after);
       final asked = [for (final i in expected.keys) if (current(i)) ?device(i)].where((d) => d.power?.readable ?? false).toList();
-      await _ask([for (final d in asked) (d, d.power!.property)]);
+      await _ask([
+        for (final d in asked) ...[
+          (d, d.power!.property),
+          if (colorOk != null && expected[d.ieee]!) ?switch (d.colorProperty ?? d.colorTemp?.property) { final p? => (d, p), _ => null },
+        ],
+      ]);
       await Future<void>.delayed(gap * 6);
       for (final d in asked) {
-        if (current(d.ieee) && isOn(d) != expected[d.ieee]) {
+        if (current(d.ieee) && (isOn(d) != expected[d.ieee] || !(colorOk?.call(d) ?? true))) {
           repeat(d);
           await Future<void>.delayed(gap);
         }
       }
     }());
   }
+
+  /// Models found to bring back a scene's brightness but not its color.
+  final Set<String> _ignoreSceneColor = {};
+  static String _kind(Device d) => '${d.vendor}/${d.model}'.toLowerCase();
+  bool _followsScenes(Device d) => !_kind(d).startsWith('third reality/') && !_ignoreSceneColor.contains(_kind(d));
 
   /// A newer command for a light makes waiting checks on it pointless.
   void _dropChecks(Iterable<String> ieees) {
@@ -441,7 +451,7 @@ class Hub extends ChangeNotifier {
       final look = recipe.looks[d.ieee];
       if (look == null) continue;
       final turn = _lookTurn[d.ieee] = (_lookTurn[d.ieee] ?? 0) + 1;
-      final direct = !inLights || recipe.isDirect(d.ieee);
+      final direct = !inLights || recipe.isDirect(d.ieee) || !_followsScenes(d);
       final animated = look.on && look.effect != null;
       if (!direct && !animated) continue;
       unawaited(() async {
@@ -453,8 +463,14 @@ class Hub extends ChangeNotifier {
     }
     _checkLater(
       {for (final d in controllable(g)) if (recipe.looks[d.ieee] case final look?) d.ieee: look.on},
-      (d) => unawaited(applyLook(d, recipe.looks[d.ieee]!, transition: 1, keepScene: true)),
+      (d) {
+        final look = recipe.looks[d.ieee]!;
+        // It heard the scene but kept its color: next time, set it at once.
+        if (inLights && isOn(d) == look.on && !recipe.isDirect(d.ieee)) _ignoreSceneColor.add(_kind(d));
+        unawaited(applyLook(d, look, transition: 1, keepScene: true));
+      },
       after: Duration(seconds: recipe.transition),
+      colorOk: (d) => recipe.looks[d.ieee]!.colorShownIn(d, stateOf(d)),
     );
   }
 

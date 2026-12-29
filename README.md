@@ -34,6 +34,10 @@ group's options in Zigbee2MQTT's `configuration.yaml` (`lantern_scenes`).
 Some lights have room for only a few scenes. When one refuses, the app
 remembers that and sets that light itself whenever the scene is used.
 
+Others accept a scene but bring back only its brightness, not its color (Third
+Reality bulbs do). The app sets those itself too. It also asks every light for
+its color after a scene, so it finds other models that do this.
+
 Started from a remote, a scene therefore shows its colors but not its
 animations; those are started by the app.
 

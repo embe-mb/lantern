@@ -54,6 +54,27 @@ class Look {
     return d.hasColor ? Look(on: on, brightness: brightness, xy: colorToXy(color), speed: speed) : base;
   }
 
+  /// Whether [state] shows this look's color. Lights round what they are told
+  /// and keep it within what they can make, so only a clear difference counts.
+  bool colorShownIn(Device d, Json state) {
+    if (!on || effect != null) return true;
+    final mode = state['color_mode'];
+    if (mired != null && d.colorTemp != null) {
+      final now = state[d.colorTemp!.property];
+      if (d.hasColor && mode != null && mode != 'color_temp') return false;
+      final want = mired!.clamp(d.colorTemp!.min ?? 0, d.colorTemp!.max ?? 1000);
+      return now is! num || (now - want).abs() <= 15;
+    }
+    if (xy != null && d.hasColor) {
+      if (mode == 'color_temp') return false;
+      final now = state[d.colorProperty];
+      if (now is! Map || now['x'] is! num || now['y'] is! num) return true;
+      final want = xy!.toJson();
+      return ((now['x'] as num) - (want['x'] as num)).abs() < .05 && ((now['y'] as num) - (want['y'] as num)).abs() < .05;
+    }
+    return true;
+  }
+
   Json toJson() => {
         's': on ? 1 : 0,
         'b': brightness,
