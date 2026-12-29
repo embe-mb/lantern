@@ -1,0 +1,171 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lantern/core/connection.dart';
+import 'package:lantern/core/hub.dart';
+import 'package:lantern/core/scenes.dart';
+import 'package:lantern/core/color.dart';
+import 'package:lantern/core/models.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../tool/mock_hub.dart' show MockHub;
+
+/// The app's core against a pretend Zigbee2MQTT, over a real socket.
+void main() {
+  late MockHub server;
+  late Hub hub;
+
+  Future<void> until(bool Function() ok) async {
+    for (var i = 0; i < 300 && !ok(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(ok(), isTrue);
+  }
+
+  Future<Hub> open({String token = ''}) async {
+    final h = Hub(await SharedPreferences.getInstance(), gap: const Duration(milliseconds: 15));
+    h.connect(ServerAddress(Uri.parse('http://127.0.0.1:${server.port}'), token: token));
+    return h;
+  }
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    server = MockHub.load('test/fixtures/home.json');
+    await server.start();
+    hub = await open();
+    await until(() => hub.loaded && hub.devices.every((d) => hub.stateOf(d).isNotEmpty));
+  });
+  tearDown(() async {
+    hub.dispose();
+    await server.stop();
+  });
+
+  Device dev(String n) => hub.devices.firstWhere((d) => d.name == n);
+  Group room() => hub.group(1)!;
+
+  test('an animated scene plays, with its brightness, and shows on a second phone', () async {
+    final lamp = dev('Reading Lamp'), left = dev('Ceiling Left');
+    final failed = await hub.saveScene(room(), Recipe(name: 'Campfire', looks: {
+      lamp.ieee: const Look(effect: 'fireplace', speed: .8, brightness: 60, mired: 450),
+      left.ieee: const Look(brightness: 30, xy: Xy(.55, .4)),
+    }));
+    expect(failed, isEmpty);
+    final id = room().scenes.firstWhere((s) => s.name == 'Campfire').id;
+    expect(id, 2, reason: 'scene 1 exists already');
+    expect(server.scene(1, id, lamp.ieee), {'state': 'ON', 'brightness': 60, 'color_temp': 450});
+
+    server.state('Reading Lamp').addAll({'state': 'OFF', 'effect': 'none', 'brightness': 1});
+    final phone2 = await open();
+    addTearDown(phone2.dispose);
+    await until(() => phone2.loaded && phone2.recipes(phone2.group(1)!).isNotEmpty);
+    await phone2.recall(phone2.group(1)!, id);
+    await until(() => server.state('Reading Lamp')['effect'] == 'fireplace' && server.state('Reading Lamp')['brightness'] == 60);
+    expect(server.state('Reading Lamp')['effect_speed'], .8);
+    expect(server.state('Ceiling Left')['brightness'], 30);
+  });
+
+  test('a still scene stops a running animation', () async {
+    final right = dev('Ceiling Right');
+    expect(hub.stateOf(right)['effect'], 'underwater');
+    await hub.saveScene(room(), Recipe(name: 'Calm', looks: {right.ieee: const Look(brightness: 100, mired: 400)}));
+    await hub.recall(room(), hub.activeScene[1]!);
+    await until(() => server.state('Ceiling Right')['effect'] == 'none' && server.state('Ceiling Right')['color_temp'] == 400);
+  });
+
+  test('a scene leaves the lights outside it alone', () async {
+    final lamp = dev('Reading Lamp');
+    await hub.saveScene(room(), Recipe(name: 'Lamp only', looks: {lamp.ieee: const Look(brightness: 9)}));
+    await hub.recall(room(), hub.activeScene[1]!);
+    await until(() => server.state('Reading Lamp')['brightness'] == 9);
+    expect(server.state('Ceiling Right')['effect'], 'underwater');
+  });
+
+  test('editing replaces a scene and drops lights taken out of it', () async {
+    final lamp = dev('Reading Lamp'), left = dev('Ceiling Left');
+    await hub.saveScene(room(), Recipe(name: 'A', looks: {lamp.ieee: const Look(), left.ieee: const Look()}));
+    final id = hub.activeScene[1]!;
+    await hub.saveScene(room(), Recipe(name: 'B', looks: {lamp.ieee: const Look(brightness: 5)}), id: id);
+    expect(server.scene(1, id, left.ieee), isNull);
+    expect(server.scene(1, id, lamp.ieee)!['brightness'], 5);
+    expect(room().scenes.where((s) => s.id == id).single.name, 'B');
+    await hub.deleteScene(room(), id);
+    await until(() => !hub.recipes(room()).containsKey(id) && room().scenes.every((s) => s.id != id));
+  });
+
+  test('a light that does not answer is named', () async {
+    server.unreachable.add('Ceiling Left');
+    final failed = await hub.saveScene(room(), Recipe(name: 'X', looks: {dev('Ceiling Left').ieee: const Look(), dev('Reading Lamp').ieee: const Look()}));
+    expect(failed, ['Ceiling Left']);
+  });
+
+  test('a light with full scene memory still joins the scene', () async {
+    server.sceneMemoryFull.add('Ceiling Left');
+    final lamp = dev('Reading Lamp'), left = dev('Ceiling Left');
+    final failed = await hub.saveScene(room(), Recipe(name: 'Mixed', looks: {lamp.ieee: const Look(brightness: 50), left.ieee: const Look(brightness: 70, mired: 400)}));
+    expect(failed, isEmpty, reason: 'the app covers for it');
+    final id = hub.activeScene[1]!;
+    await until(() => hub.recipes(room())[id]?.direct?.contains(left.ieee) ?? false);
+    expect(hub.recipes(room())[id]!.direct, {left.ieee});
+    server.state('Ceiling Left').addAll({'state': 'OFF', 'brightness': 1});
+    server.state('Reading Lamp').addAll({'state': 'OFF', 'brightness': 1});
+    await hub.recall(room(), id);
+    await until(() => server.state('Ceiling Left')['brightness'] == 70 && server.state('Ceiling Left')['state'] == 'ON');
+    await until(() => server.state('Reading Lamp')['brightness'] == 50);
+  });
+
+  test('a scene no light had room for still exists and works', () async {
+    server.sceneMemoryFull.addAll(['Ceiling Left', 'Reading Lamp', 'Ceiling Right']);
+    await hub.saveScene(room(), Recipe(name: 'Homeless', looks: {dev('Ceiling Left').ieee: const Look(brightness: 33)}));
+    final s = hub.scenes(room()).firstWhere((s) => s.name == 'Homeless');
+    expect(room().scenes.any((x) => x.id == s.id), isFalse);
+    await hub.recall(room(), s.id);
+    await until(() => server.state('Ceiling Left')['brightness'] == 33);
+  });
+
+  test('a light that missed the room switch is switched after all', () async {
+    hub.setGroupPower(room(), false);
+    await until(() => server.state('Ceiling Left')['state'] == 'OFF');
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    server.missesRoomCommands.add('Ceiling Left');
+    server.received.clear();
+    hub.setGroupPower(room(), true);
+    await until(() => server.received.any((m) => m.$1 == 'Ceiling Left/set' && (m.$2 as Map)['state'] == 'ON'));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(server.received.where((m) => m.$1.endsWith('/set')).map((m) => m.$1), ['Living Room/set', 'Ceiling Left/set'], reason: 'only the one that missed it');
+    expect(hub.isOn(dev('Ceiling Left')), isTrue);
+  });
+
+  test('a check never undoes something newer', () async {
+    server.missesRoomCommands.add('Ceiling Left');
+    hub.setGroupPower(room(), false);
+    hub.setPower(dev('Ceiling Left'), true);
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    expect(server.state('Ceiling Left')['state'], 'ON');
+  });
+
+  test('only the newest of two quick looks is finished', () async {
+    final lamp = dev('Reading Lamp');
+    final first = hub.applyLook(lamp, const Look(effect: 'candle', brightness: 200));
+    await hub.applyLook(lamp, const Look(effect: 'opal', brightness: 50));
+    await first;
+    await until(() => server.state('Reading Lamp')['brightness'] == 50);
+    expect(server.state('Reading Lamp')['effect'], 'opal');
+  });
+
+  test('renaming keeps the state, and a refusal is explained', () async {
+    await hub.renameDevice(dev('Desk'), 'Study');
+    await until(() => hub.devices.any((d) => d.name == 'Study'));
+    expect(hub.stateOf(dev('Study'))['state'], 'ON');
+    await expectLater(hub.renameDevice(dev('Study'), 'Hallway'), throwsA(isA<RequestFailed>().having((e) => e.message, 'message', contains('already in use'))));
+  });
+
+  test('a wrong token is reported, not retried', () async {
+    final locked = MockHub.load('test/fixtures/home.json', token: 'secret');
+    await locked.start();
+    addTearDown(locked.stop);
+    final h = Hub(await SharedPreferences.getInstance());
+    addTearDown(h.dispose);
+    h.connect(ServerAddress(Uri.parse('http://127.0.0.1:${locked.port}'), token: 'wrong'));
+    await until(() => h.status == LinkStatus.unauthorized);
+    h.connect(ServerAddress(Uri.parse('http://127.0.0.1:${locked.port}'), token: 'secret'));
+    await until(() => h.loaded);
+  });
+}

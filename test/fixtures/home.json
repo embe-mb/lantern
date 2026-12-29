@@ -1,0 +1,1629 @@
+{
+ "devices": [
+  {
+   "ieee_address": "0x0000000000000001",
+   "friendly_name": "Reading Lamp",
+   "type": "Router",
+   "supported": true,
+   "disabled": false,
+   "interview_state": "SUCCESSFUL",
+   "model_id": "LCA002",
+   "manufacturer": "Signify Netherlands B.V.",
+   "software_build_id": "1.163.1",
+   "date_code": "20260514",
+   "network_address": 100,
+   "definition": {
+    "description": "Hue white and color ambiance E26/E27",
+    "exposes": [
+     {
+      "features": [
+       {
+        "access": 7,
+        "description": "On/off state of this light",
+        "label": "State",
+        "name": "state",
+        "property": "state",
+        "type": "binary",
+        "value_off": "OFF",
+        "value_on": "ON",
+        "value_toggle": "TOGGLE"
+       },
+       {
+        "access": 7,
+        "description": "Brightness of this light",
+        "label": "Brightness",
+        "name": "brightness",
+        "property": "brightness",
+        "type": "numeric",
+        "value_max": 254,
+        "value_min": 0
+       },
+       {
+        "access": 7,
+        "description": "Color temperature of this light",
+        "label": "Color temp",
+        "name": "color_temp",
+        "presets": [
+         {
+          "description": "Coolest temperature supported",
+          "name": "coolest",
+          "value": 153
+         },
+         {
+          "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+          "name": "cool",
+          "value": 250
+         },
+         {
+          "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+          "name": "neutral",
+          "value": 370
+         },
+         {
+          "description": "Warm temperature (454 mireds / 2200 Kelvin)",
+          "name": "warm",
+          "value": 454
+         },
+         {
+          "description": "Warmest temperature supported",
+          "name": "warmest",
+          "value": 500
+         }
+        ],
+        "property": "color_temp",
+        "type": "numeric",
+        "unit": "mired",
+        "value_max": 500,
+        "value_min": 153
+       },
+       {
+        "access": 7,
+        "description": "Color temperature after cold power on of this light",
+        "label": "Color temp startup",
+        "name": "color_temp_startup",
+        "presets": [
+         {
+          "description": "Coolest temperature supported",
+          "name": "coolest",
+          "value": 153
+         },
+         {
+          "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+          "name": "cool",
+          "value": 250
+         },
+         {
+          "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+          "name": "neutral",
+          "value": 370
+         },
+         {
+          "description": "Warm temperature (454 mireds / 2200 Kelvin)",
+          "name": "warm",
+          "value": 454
+         },
+         {
+          "description": "Warmest temperature supported",
+          "name": "warmest",
+          "value": 500
+         },
+         {
+          "description": "Restore previous color_temp on cold power on",
+          "name": "previous",
+          "value": 65535
+         }
+        ],
+        "property": "color_temp_startup",
+        "type": "numeric",
+        "unit": "mired",
+        "value_max": 500,
+        "value_min": 153
+       },
+       {
+        "access": 7,
+        "description": "Color of this light in the CIE 1931 color space (x/y)",
+        "features": [
+         {
+          "access": 7,
+          "label": "X",
+          "name": "x",
+          "property": "x",
+          "type": "numeric"
+         },
+         {
+          "access": 7,
+          "label": "Y",
+          "name": "y",
+          "property": "y",
+          "type": "numeric"
+         }
+        ],
+        "label": "Color (X/Y)",
+        "name": "color_xy",
+        "property": "color",
+        "type": "composite"
+       },
+       {
+        "access": 7,
+        "description": "Color of this light expressed as hue/saturation",
+        "features": [
+         {
+          "access": 7,
+          "label": "Hue",
+          "name": "hue",
+          "property": "hue",
+          "type": "numeric"
+         },
+         {
+          "access": 7,
+          "label": "Saturation",
+          "name": "saturation",
+          "property": "saturation",
+          "type": "numeric"
+         }
+        ],
+        "label": "Color (HS)",
+        "name": "color_hs",
+        "property": "color",
+        "type": "composite"
+       }
+      ],
+      "type": "light"
+     },
+     {
+      "access": 7,
+      "category": "config",
+      "description": "Controls the behavior when the device is powered on after power loss",
+      "label": "Power-on behavior",
+      "name": "power_on_behavior",
+      "property": "power_on_behavior",
+      "type": "enum",
+      "values": [
+       "off",
+       "on",
+       "toggle",
+       "previous"
+      ]
+     },
+     {
+      "access": 3,
+      "label": "Effect",
+      "name": "effect",
+      "property": "effect",
+      "type": "enum",
+      "values": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "candle",
+       "fireplace",
+       "colorloop",
+       "sunset",
+       "sunrise",
+       "sparkle",
+       "opal",
+       "glisten",
+       "underwater",
+       "cosmos",
+       "sunbeam",
+       "enchant",
+       "none",
+       "finish_effect",
+       "stop_effect",
+       "stop_hue_effect"
+      ]
+     },
+     {
+      "access": 3,
+      "description": "Animation speed for the active effect (0=slowest, 1=fastest)",
+      "label": "Effect speed",
+      "name": "effect_speed",
+      "property": "effect_speed",
+      "type": "numeric",
+      "value_max": 1,
+      "value_min": 0,
+      "value_step": 0.01
+     },
+     {
+      "access": 2,
+      "description": "Set the base color of the active effect without stopping it (hex e.g. #FF4400, or JSON {\"x\":0.6,\"y\":0.3})",
+      "label": "Effect color",
+      "name": "effect_color",
+      "property": "effect_color",
+      "type": "text"
+     },
+     {
+      "access": 1,
+      "category": "diagnostic",
+      "description": "Link quality (signal strength)",
+      "label": "Linkquality",
+      "name": "linkquality",
+      "property": "linkquality",
+      "type": "numeric",
+      "unit": "lqi",
+      "value_max": 255,
+      "value_min": 0
+     }
+    ],
+    "model": "9290022166",
+    "source": "native",
+    "supports_ota": true,
+    "vendor": "Philips",
+    "version": "0.0.0"
+   }
+  },
+  {
+   "ieee_address": "0x0000000000000002",
+   "friendly_name": "Ceiling Left",
+   "type": "Router",
+   "supported": true,
+   "disabled": false,
+   "interview_state": "SUCCESSFUL",
+   "model_id": "LCA017",
+   "manufacturer": "Signify Netherlands B.V.",
+   "software_build_id": "1.126.9",
+   "date_code": "20250226",
+   "network_address": 101,
+   "definition": {
+    "description": "Hue Essential White and Color Ambiance A19",
+    "exposes": [
+     {
+      "features": [
+       {
+        "access": 7,
+        "description": "On/off state of this light",
+        "label": "State",
+        "name": "state",
+        "property": "state",
+        "type": "binary",
+        "value_off": "OFF",
+        "value_on": "ON",
+        "value_toggle": "TOGGLE"
+       },
+       {
+        "access": 7,
+        "description": "Brightness of this light",
+        "label": "Brightness",
+        "name": "brightness",
+        "property": "brightness",
+        "type": "numeric",
+        "value_max": 254,
+        "value_min": 0
+       },
+       {
+        "access": 7,
+        "description": "Color temperature of this light",
+        "label": "Color temp",
+        "name": "color_temp",
+        "presets": [
+         {
+          "description": "Coolest temperature supported",
+          "name": "coolest",
+          "value": 153
+         },
+         {
+          "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+          "name": "cool",
+          "value": 250
+         },
+         {
+          "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+          "name": "neutral",
+          "value": 370
+         },
+         {
+          "description": "Warmest temperature supported",
+          "name": "warmest",
+          "value": 447
+         }
+        ],
+        "property": "color_temp",
+        "type": "numeric",
+        "unit": "mired",
+        "value_max": 447,
+        "value_min": 153
+       },
+       {
+        "access": 7,
+        "description": "Color temperature after cold power on of this light",
+        "label": "Color temp startup",
+        "name": "color_temp_startup",
+        "presets": [
+         {
+          "description": "Coolest temperature supported",
+          "name": "coolest",
+          "value": 153
+         },
+         {
+          "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+          "name": "cool",
+          "value": 250
+         },
+         {
+          "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+          "name": "neutral",
+          "value": 370
+         },
+         {
+          "description": "Warmest temperature supported",
+          "name": "warmest",
+          "value": 447
+         },
+         {
+          "description": "Restore previous color_temp on cold power on",
+          "name": "previous",
+          "value": 65535
+         }
+        ],
+        "property": "color_temp_startup",
+        "type": "numeric",
+        "unit": "mired",
+        "value_max": 447,
+        "value_min": 153
+       },
+       {
+        "access": 7,
+        "description": "Color of this light in the CIE 1931 color space (x/y)",
+        "features": [
+         {
+          "access": 7,
+          "label": "X",
+          "name": "x",
+          "property": "x",
+          "type": "numeric"
+         },
+         {
+          "access": 7,
+          "label": "Y",
+          "name": "y",
+          "property": "y",
+          "type": "numeric"
+         }
+        ],
+        "label": "Color (X/Y)",
+        "name": "color_xy",
+        "property": "color",
+        "type": "composite"
+       },
+       {
+        "access": 7,
+        "description": "Color of this light expressed as hue/saturation",
+        "features": [
+         {
+          "access": 7,
+          "label": "Hue",
+          "name": "hue",
+          "property": "hue",
+          "type": "numeric"
+         },
+         {
+          "access": 7,
+          "label": "Saturation",
+          "name": "saturation",
+          "property": "saturation",
+          "type": "numeric"
+         }
+        ],
+        "label": "Color (HS)",
+        "name": "color_hs",
+        "property": "color",
+        "type": "composite"
+       }
+      ],
+      "type": "light"
+     },
+     {
+      "access": 7,
+      "category": "config",
+      "description": "Controls the behavior when the device is powered on after power loss",
+      "label": "Power-on behavior",
+      "name": "power_on_behavior",
+      "property": "power_on_behavior",
+      "type": "enum",
+      "values": [
+       "off",
+       "on",
+       "toggle",
+       "previous"
+      ]
+     },
+     {
+      "access": 3,
+      "label": "Effect",
+      "name": "effect",
+      "property": "effect",
+      "type": "enum",
+      "values": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "candle",
+       "fireplace",
+       "colorloop",
+       "sunset",
+       "sunrise",
+       "sparkle",
+       "opal",
+       "glisten",
+       "underwater",
+       "cosmos",
+       "sunbeam",
+       "enchant",
+       "none",
+       "finish_effect",
+       "stop_effect",
+       "stop_hue_effect"
+      ]
+     },
+     {
+      "access": 3,
+      "description": "Animation speed for the active effect (0=slowest, 1=fastest)",
+      "label": "Effect speed",
+      "name": "effect_speed",
+      "property": "effect_speed",
+      "type": "numeric",
+      "value_max": 1,
+      "value_min": 0,
+      "value_step": 0.01
+     },
+     {
+      "access": 2,
+      "description": "Set the base color of the active effect without stopping it (hex e.g. #FF4400, or JSON {\"x\":0.6,\"y\":0.3})",
+      "label": "Effect color",
+      "name": "effect_color",
+      "property": "effect_color",
+      "type": "text"
+     },
+     {
+      "access": 1,
+      "category": "diagnostic",
+      "description": "Link quality (signal strength)",
+      "label": "Linkquality",
+      "name": "linkquality",
+      "property": "linkquality",
+      "type": "numeric",
+      "unit": "lqi",
+      "value_max": 255,
+      "value_min": 0
+     }
+    ],
+    "model": "046677592530",
+    "source": "native",
+    "supports_ota": true,
+    "vendor": "Philips",
+    "version": "0.0.0"
+   }
+  },
+  {
+   "ieee_address": "0x0000000000000003",
+   "friendly_name": "Ceiling Right",
+   "type": "Router",
+   "supported": true,
+   "disabled": false,
+   "interview_state": "SUCCESSFUL",
+   "model_id": "LCA017",
+   "manufacturer": "Signify Netherlands B.V.",
+   "software_build_id": "1.126.9",
+   "date_code": "20250226",
+   "network_address": 102,
+   "definition": {
+    "description": "Hue Essential White and Color Ambiance A19",
+    "exposes": [
+     {
+      "features": [
+       {
+        "access": 7,
+        "description": "On/off state of this light",
+        "label": "State",
+        "name": "state",
+        "property": "state",
+        "type": "binary",
+        "value_off": "OFF",
+        "value_on": "ON",
+        "value_toggle": "TOGGLE"
+       },
+       {
+        "access": 7,
+        "description": "Brightness of this light",
+        "label": "Brightness",
+        "name": "brightness",
+        "property": "brightness",
+        "type": "numeric",
+        "value_max": 254,
+        "value_min": 0
+       },
+       {
+        "access": 7,
+        "description": "Color temperature of this light",
+        "label": "Color temp",
+        "name": "color_temp",
+        "presets": [
+         {
+          "description": "Coolest temperature supported",
+          "name": "coolest",
+          "value": 153
+         },
+         {
+          "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+          "name": "cool",
+          "value": 250
+         },
+         {
+          "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+          "name": "neutral",
+          "value": 370
+         },
+         {
+          "description": "Warmest temperature supported",
+          "name": "warmest",
+          "value": 447
+         }
+        ],
+        "property": "color_temp",
+        "type": "numeric",
+        "unit": "mired",
+        "value_max": 447,
+        "value_min": 153
+       },
+       {
+        "access": 7,
+        "description": "Color temperature after cold power on of this light",
+        "label": "Color temp startup",
+        "name": "color_temp_startup",
+        "presets": [
+         {
+          "description": "Coolest temperature supported",
+          "name": "coolest",
+          "value": 153
+         },
+         {
+          "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+          "name": "cool",
+          "value": 250
+         },
+         {
+          "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+          "name": "neutral",
+          "value": 370
+         },
+         {
+          "description": "Warmest temperature supported",
+          "name": "warmest",
+          "value": 447
+         },
+         {
+          "description": "Restore previous color_temp on cold power on",
+          "name": "previous",
+          "value": 65535
+         }
+        ],
+        "property": "color_temp_startup",
+        "type": "numeric",
+        "unit": "mired",
+        "value_max": 447,
+        "value_min": 153
+       },
+       {
+        "access": 7,
+        "description": "Color of this light in the CIE 1931 color space (x/y)",
+        "features": [
+         {
+          "access": 7,
+          "label": "X",
+          "name": "x",
+          "property": "x",
+          "type": "numeric"
+         },
+         {
+          "access": 7,
+          "label": "Y",
+          "name": "y",
+          "property": "y",
+          "type": "numeric"
+         }
+        ],
+        "label": "Color (X/Y)",
+        "name": "color_xy",
+        "property": "color",
+        "type": "composite"
+       },
+       {
+        "access": 7,
+        "description": "Color of this light expressed as hue/saturation",
+        "features": [
+         {
+          "access": 7,
+          "label": "Hue",
+          "name": "hue",
+          "property": "hue",
+          "type": "numeric"
+         },
+         {
+          "access": 7,
+          "label": "Saturation",
+          "name": "saturation",
+          "property": "saturation",
+          "type": "numeric"
+         }
+        ],
+        "label": "Color (HS)",
+        "name": "color_hs",
+        "property": "color",
+        "type": "composite"
+       }
+      ],
+      "type": "light"
+     },
+     {
+      "access": 7,
+      "category": "config",
+      "description": "Controls the behavior when the device is powered on after power loss",
+      "label": "Power-on behavior",
+      "name": "power_on_behavior",
+      "property": "power_on_behavior",
+      "type": "enum",
+      "values": [
+       "off",
+       "on",
+       "toggle",
+       "previous"
+      ]
+     },
+     {
+      "access": 3,
+      "label": "Effect",
+      "name": "effect",
+      "property": "effect",
+      "type": "enum",
+      "values": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "candle",
+       "fireplace",
+       "colorloop",
+       "sunset",
+       "sunrise",
+       "sparkle",
+       "opal",
+       "glisten",
+       "underwater",
+       "cosmos",
+       "sunbeam",
+       "enchant",
+       "none",
+       "finish_effect",
+       "stop_effect",
+       "stop_hue_effect"
+      ]
+     },
+     {
+      "access": 3,
+      "description": "Animation speed for the active effect (0=slowest, 1=fastest)",
+      "label": "Effect speed",
+      "name": "effect_speed",
+      "property": "effect_speed",
+      "type": "numeric",
+      "value_max": 1,
+      "value_min": 0,
+      "value_step": 0.01
+     },
+     {
+      "access": 2,
+      "description": "Set the base color of the active effect without stopping it (hex e.g. #FF4400, or JSON {\"x\":0.6,\"y\":0.3})",
+      "label": "Effect color",
+      "name": "effect_color",
+      "property": "effect_color",
+      "type": "text"
+     },
+     {
+      "access": 1,
+      "category": "diagnostic",
+      "description": "Link quality (signal strength)",
+      "label": "Linkquality",
+      "name": "linkquality",
+      "property": "linkquality",
+      "type": "numeric",
+      "unit": "lqi",
+      "value_max": 255,
+      "value_min": 0
+     }
+    ],
+    "model": "046677592530",
+    "source": "native",
+    "supports_ota": true,
+    "vendor": "Philips",
+    "version": "0.0.0"
+   }
+  },
+  {
+   "ieee_address": "0x0000000000000004",
+   "friendly_name": "Hallway",
+   "type": "Router",
+   "supported": true,
+   "disabled": false,
+   "interview_state": "SUCCESSFUL",
+   "model_id": "3RCB01057Z",
+   "manufacturer": "Third Reality, Inc",
+   "software_build_id": "1.00.74",
+   "date_code": "20210610-BL",
+   "network_address": 103,
+   "definition": {
+    "description": "Smart Color Bulb ZL1",
+    "exposes": [
+     {
+      "features": [
+       {
+        "access": 7,
+        "description": "On/off state of this light",
+        "label": "State",
+        "name": "state",
+        "property": "state",
+        "type": "binary",
+        "value_off": "OFF",
+        "value_on": "ON",
+        "value_toggle": "TOGGLE"
+       },
+       {
+        "access": 7,
+        "description": "Brightness of this light",
+        "label": "Brightness",
+        "name": "brightness",
+        "property": "brightness",
+        "type": "numeric",
+        "value_max": 254,
+        "value_min": 0
+       },
+       {
+        "access": 7,
+        "description": "Color temperature of this light",
+        "label": "Color temp",
+        "name": "color_temp",
+        "presets": [
+         {
+          "description": "Coolest temperature supported",
+          "name": "coolest",
+          "value": 154
+         },
+         {
+          "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+          "name": "cool",
+          "value": 250
+         },
+         {
+          "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+          "name": "neutral",
+          "value": 370
+         },
+         {
+          "description": "Warm temperature (454 mireds / 2200 Kelvin)",
+          "name": "warm",
+          "value": 454
+         },
+         {
+          "description": "Warmest temperature supported",
+          "name": "warmest",
+          "value": 500
+         }
+        ],
+        "property": "color_temp",
+        "type": "numeric",
+        "unit": "mired",
+        "value_max": 500,
+        "value_min": 154
+       },
+       {
+        "access": 7,
+        "description": "Color temperature after cold power on of this light",
+        "label": "Color temp startup",
+        "name": "color_temp_startup",
+        "presets": [
+         {
+          "description": "Coolest temperature supported",
+          "name": "coolest",
+          "value": 154
+         },
+         {
+          "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+          "name": "cool",
+          "value": 250
+         },
+         {
+          "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+          "name": "neutral",
+          "value": 370
+         },
+         {
+          "description": "Warm temperature (454 mireds / 2200 Kelvin)",
+          "name": "warm",
+          "value": 454
+         },
+         {
+          "description": "Warmest temperature supported",
+          "name": "warmest",
+          "value": 500
+         },
+         {
+          "description": "Restore previous color_temp on cold power on",
+          "name": "previous",
+          "value": 65535
+         }
+        ],
+        "property": "color_temp_startup",
+        "type": "numeric",
+        "unit": "mired",
+        "value_max": 500,
+        "value_min": 154
+       },
+       {
+        "access": 7,
+        "description": "Color of this light in the CIE 1931 color space (x/y)",
+        "features": [
+         {
+          "access": 7,
+          "label": "X",
+          "name": "x",
+          "property": "x",
+          "type": "numeric"
+         },
+         {
+          "access": 7,
+          "label": "Y",
+          "name": "y",
+          "property": "y",
+          "type": "numeric"
+         }
+        ],
+        "label": "Color (X/Y)",
+        "name": "color_xy",
+        "property": "color",
+        "type": "composite"
+       },
+       {
+        "access": 7,
+        "description": "Color of this light expressed as hue/saturation",
+        "features": [
+         {
+          "access": 7,
+          "label": "Hue",
+          "name": "hue",
+          "property": "hue",
+          "type": "numeric"
+         },
+         {
+          "access": 7,
+          "label": "Saturation",
+          "name": "saturation",
+          "property": "saturation",
+          "type": "numeric"
+         }
+        ],
+        "label": "Color (HS)",
+        "name": "color_hs",
+        "property": "color",
+        "type": "composite"
+       }
+      ],
+      "type": "light"
+     },
+     {
+      "access": 2,
+      "description": "Triggers an effect on the light (e.g. make light blink for a few seconds)",
+      "label": "Effect",
+      "name": "effect",
+      "property": "effect",
+      "type": "enum",
+      "values": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect",
+       "colorloop",
+       "stop_colorloop"
+      ]
+     },
+     {
+      "access": 7,
+      "category": "config",
+      "description": "Controls the behavior when the device is powered on after power loss",
+      "label": "Power-on behavior",
+      "name": "power_on_behavior",
+      "property": "power_on_behavior",
+      "type": "enum",
+      "values": [
+       "off",
+       "on",
+       "toggle",
+       "previous"
+      ]
+     },
+     {
+      "access": 7,
+      "description": "Start bind the light to the controller",
+      "label": "Start bind",
+      "name": "start_bind",
+      "property": "start_bind",
+      "type": "enum",
+      "values": [
+       "StartBind"
+      ]
+     },
+     {
+      "access": 1,
+      "category": "diagnostic",
+      "description": "Link quality (signal strength)",
+      "label": "Linkquality",
+      "name": "linkquality",
+      "property": "linkquality",
+      "type": "numeric",
+      "unit": "lqi",
+      "value_max": 255,
+      "value_min": 0
+     }
+    ],
+    "model": "3RCB01057Z",
+    "source": "native",
+    "supports_ota": true,
+    "vendor": "Third Reality",
+    "version": "0.0.0"
+   }
+  },
+  {
+   "ieee_address": "0x0000000000000005",
+   "friendly_name": "Desk",
+   "type": "Router",
+   "supported": true,
+   "disabled": false,
+   "interview_state": "SUCCESSFUL",
+   "model_id": "",
+   "manufacturer": "",
+   "software_build_id": "",
+   "date_code": "",
+   "network_address": 104,
+   "definition": {
+    "description": "KAJPLATS bulb, color/white spectrum (Matter)",
+    "exposes": [
+     {
+      "features": [
+       {
+        "access": 7,
+        "description": "On/off state of this light",
+        "label": "State",
+        "name": "state",
+        "property": "state",
+        "type": "binary",
+        "value_off": "OFF",
+        "value_on": "ON",
+        "value_toggle": "TOGGLE"
+       },
+       {
+        "access": 7,
+        "description": "Brightness of this light",
+        "label": "Brightness",
+        "name": "brightness",
+        "property": "brightness",
+        "type": "numeric",
+        "value_max": 254,
+        "value_min": 0
+       },
+       {
+        "access": 7,
+        "description": "Color temperature of this light",
+        "label": "Color temp",
+        "name": "color_temp",
+        "presets": [
+         {
+          "description": "Coolest temperature supported",
+          "name": "coolest",
+          "value": 153
+         },
+         {
+          "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+          "name": "cool",
+          "value": 250
+         },
+         {
+          "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+          "name": "neutral",
+          "value": 370
+         },
+         {
+          "description": "Warm temperature (454 mireds / 2200 Kelvin)",
+          "name": "warm",
+          "value": 454
+         },
+         {
+          "description": "Warmest temperature supported",
+          "name": "warmest",
+          "value": 555
+         }
+        ],
+        "property": "color_temp",
+        "type": "numeric",
+        "unit": "mired",
+        "value_max": 555,
+        "value_min": 153
+       },
+       {
+        "access": 7,
+        "description": "Color temperature after cold power on of this light",
+        "label": "Color temp startup",
+        "name": "color_temp_startup",
+        "presets": [
+         {
+          "description": "Coolest temperature supported",
+          "name": "coolest",
+          "value": 153
+         },
+         {
+          "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+          "name": "cool",
+          "value": 250
+         },
+         {
+          "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+          "name": "neutral",
+          "value": 370
+         },
+         {
+          "description": "Warm temperature (454 mireds / 2200 Kelvin)",
+          "name": "warm",
+          "value": 454
+         },
+         {
+          "description": "Warmest temperature supported",
+          "name": "warmest",
+          "value": 555
+         },
+         {
+          "description": "Restore previous color_temp on cold power on",
+          "name": "previous",
+          "value": 65535
+         }
+        ],
+        "property": "color_temp_startup",
+        "type": "numeric",
+        "unit": "mired",
+        "value_max": 555,
+        "value_min": 153
+       },
+       {
+        "access": 7,
+        "description": "Color of this light in the CIE 1931 color space (x/y)",
+        "features": [
+         {
+          "access": 7,
+          "label": "X",
+          "name": "x",
+          "property": "x",
+          "type": "numeric"
+         },
+         {
+          "access": 7,
+          "label": "Y",
+          "name": "y",
+          "property": "y",
+          "type": "numeric"
+         }
+        ],
+        "label": "Color (X/Y)",
+        "name": "color_xy",
+        "property": "color",
+        "type": "composite"
+       },
+       {
+        "access": 7,
+        "description": "Color of this light expressed as hue/saturation",
+        "features": [
+         {
+          "access": 7,
+          "label": "Hue",
+          "name": "hue",
+          "property": "hue",
+          "type": "numeric"
+         },
+         {
+          "access": 7,
+          "label": "Saturation",
+          "name": "saturation",
+          "property": "saturation",
+          "type": "numeric"
+         }
+        ],
+        "label": "Color (HS)",
+        "name": "color_hs",
+        "property": "color",
+        "type": "composite"
+       },
+       {
+        "access": 7,
+        "description": "Configure genLevelCtrl",
+        "features": [
+         {
+          "access": 7,
+          "description": "Seconds taken to move to or from the target level when On or Off commands are received by an On/Off cluster",
+          "label": "ON/OFF transition time",
+          "name": "on_off_transition_time",
+          "property": "on_off_transition_time",
+          "type": "numeric"
+         },
+         {
+          "access": 7,
+          "description": "this setting can affect the \"on_level\", \"current_level_startup\" or \"brightness\" setting",
+          "label": "Execute if off",
+          "name": "execute_if_off",
+          "property": "execute_if_off",
+          "type": "binary",
+          "value_off": false,
+          "value_on": true
+         },
+         {
+          "access": 7,
+          "description": "Defines the desired startup level for a device when it is supplied with power",
+          "label": "Current level startup",
+          "name": "current_level_startup",
+          "presets": [
+           {
+            "description": "Use minimum permitted value",
+            "name": "minimum",
+            "value": "minimum"
+           },
+           {
+            "description": "Use previous value",
+            "name": "previous",
+            "value": "previous"
+           }
+          ],
+          "property": "current_level_startup",
+          "type": "numeric",
+          "value_max": 254,
+          "value_min": 1
+         }
+        ],
+        "label": "Level config",
+        "name": "level_config",
+        "property": "level_config",
+        "type": "composite"
+       }
+      ],
+      "type": "light"
+     },
+     {
+      "access": 2,
+      "description": "Triggers an effect on the light (e.g. make light blink for a few seconds)",
+      "label": "Effect",
+      "name": "effect",
+      "property": "effect",
+      "type": "enum",
+      "values": [
+       "blink",
+       "breathe",
+       "okay",
+       "channel_change",
+       "finish_effect",
+       "stop_effect",
+       "colorloop",
+       "stop_colorloop"
+      ]
+     },
+     {
+      "access": 7,
+      "category": "config",
+      "description": "Controls the behavior when the device is powered on after power loss",
+      "label": "Power-on behavior",
+      "name": "power_on_behavior",
+      "property": "power_on_behavior",
+      "type": "enum",
+      "values": [
+       "off",
+       "on",
+       "toggle",
+       "previous"
+      ]
+     },
+     {
+      "access": 2,
+      "category": "config",
+      "description": "Initiate device identification",
+      "label": "Identify",
+      "name": "identify",
+      "property": "identify",
+      "type": "enum",
+      "values": [
+       "identify"
+      ]
+     },
+     {
+      "access": 1,
+      "category": "diagnostic",
+      "description": "Link quality (signal strength)",
+      "label": "Linkquality",
+      "name": "linkquality",
+      "property": "linkquality",
+      "type": "numeric",
+      "unit": "lqi",
+      "value_max": 255,
+      "value_min": 0
+     }
+    ],
+    "model": "KAJPLATS_CWS",
+    "source": "native",
+    "supports_ota": false,
+    "vendor": "IKEA",
+    "version": "0.0.0"
+   }
+  },
+  {
+   "ieee_address": "0x0000000000000006",
+   "friendly_name": "Air Purifier",
+   "type": "Router",
+   "supported": true,
+   "disabled": false,
+   "interview_state": "SUCCESSFUL",
+   "model_id": "STARKVIND Air purifier",
+   "manufacturer": "IKEA of Sweden",
+   "software_build_id": "1.1.001",
+   "date_code": "20220518",
+   "network_address": 105,
+   "definition": {
+    "description": "STARKVIND air purifier",
+    "exposes": [
+     {
+      "features": [
+       {
+        "access": 7,
+        "description": "On/off state of this fan",
+        "label": "State",
+        "name": "state",
+        "property": "fan_state",
+        "type": "binary",
+        "value_off": "OFF",
+        "value_on": "ON"
+       },
+       {
+        "access": 7,
+        "description": "Mode of this fan",
+        "label": "Mode",
+        "name": "mode",
+        "property": "fan_mode",
+        "type": "enum",
+        "values": [
+         "off",
+         "auto",
+         "1",
+         "2",
+         "3",
+         "4",
+         "5",
+         "6",
+         "7",
+         "8",
+         "9"
+        ]
+       }
+      ],
+      "type": "fan"
+     },
+     {
+      "access": 5,
+      "description": "Current fan speed",
+      "label": "Fan speed",
+      "name": "fan_speed",
+      "property": "fan_speed",
+      "type": "numeric",
+      "value_max": 9,
+      "value_min": 0
+     },
+     {
+      "access": 5,
+      "description": "Measured PM2.5 (particulate matter) concentration",
+      "label": "PM25",
+      "name": "pm25",
+      "property": "pm25",
+      "type": "numeric",
+      "unit": "µg/m³"
+     },
+     {
+      "access": 5,
+      "description": "Calculated air quality",
+      "label": "Air quality",
+      "name": "air_quality",
+      "property": "air_quality",
+      "type": "enum",
+      "values": [
+       "excellent",
+       "good",
+       "moderate",
+       "poor",
+       "unhealthy",
+       "hazardous",
+       "out_of_range",
+       "unknown"
+      ]
+     },
+     {
+      "access": 7,
+      "category": "config",
+      "description": "Controls the LED",
+      "label": "Led enable",
+      "name": "led_enable",
+      "property": "led_enable",
+      "type": "binary",
+      "value_off": false,
+      "value_on": true
+     },
+     {
+      "access": 7,
+      "category": "config",
+      "description": "Controls physical input on the device",
+      "label": "Child lock",
+      "name": "child_lock",
+      "property": "child_lock",
+      "type": "binary",
+      "value_off": "UNLOCK",
+      "value_on": "LOCK"
+     },
+     {
+      "access": 5,
+      "category": "diagnostic",
+      "description": "Indicates if the filter is older than 6 months and needs replacing",
+      "label": "Replace filter",
+      "name": "replace_filter",
+      "property": "replace_filter",
+      "type": "binary",
+      "value_off": false,
+      "value_on": true
+     },
+     {
+      "access": 5,
+      "category": "diagnostic",
+      "description": "Duration the filter has been used",
+      "label": "Filter age",
+      "name": "filter_age",
+      "property": "filter_age",
+      "type": "numeric",
+      "unit": "minutes"
+     },
+     {
+      "access": 5,
+      "category": "diagnostic",
+      "description": "Duration the air purifier has been used",
+      "label": "Device age",
+      "name": "device_age",
+      "property": "device_age",
+      "type": "numeric",
+      "unit": "minutes"
+     },
+     {
+      "access": 2,
+      "category": "config",
+      "description": "Initiate device identification",
+      "label": "Identify",
+      "name": "identify",
+      "property": "identify",
+      "type": "enum",
+      "values": [
+       "identify"
+      ]
+     },
+     {
+      "access": 1,
+      "category": "diagnostic",
+      "description": "Link quality (signal strength)",
+      "label": "Linkquality",
+      "name": "linkquality",
+      "property": "linkquality",
+      "type": "numeric",
+      "unit": "lqi",
+      "value_max": 255,
+      "value_min": 0
+     }
+    ],
+    "model": "E2007",
+    "source": "native",
+    "supports_ota": true,
+    "vendor": "IKEA",
+    "version": "0.0.0"
+   }
+  }
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "friendly_name": "Living Room",
+   "members": [
+    {
+     "ieee_address": "0x0000000000000001",
+     "endpoint": 11
+    },
+    {
+     "ieee_address": "0x0000000000000002",
+     "endpoint": 11
+    },
+    {
+     "ieee_address": "0x0000000000000003",
+     "endpoint": 11
+    }
+   ],
+   "scenes": [
+    {
+     "id": 1,
+     "name": "Old Candle"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "friendly_name": "Hallway Lights",
+   "members": [
+    {
+     "ieee_address": "0x0000000000000004",
+     "endpoint": 11
+    }
+   ],
+   "scenes": []
+  }
+ ],
+ "states": {
+  "Reading Lamp": {
+   "brightness": 191,
+   "color": {
+    "h": 27,
+    "hue": 27,
+    "s": 92,
+    "saturation": 92,
+    "x": 0.5056,
+    "y": 0.4152
+   },
+   "color_mode": "color_temp",
+   "color_temp": 453,
+   "color_temp_startup": 500,
+   "effect": "candle",
+   "effect_speed": 0.5019607843137255,
+   "linkquality": 127,
+   "state": "ON",
+   "update": {
+    "installed_version": 16788992,
+    "latest_release_notes": "Version: 47.0",
+    "latest_source": "https://raw.githubusercontent.com/Koenkk/zigbee-OTA/master/images/Hue/100B-0112-01002F00-ConfLightBLE-Lamps-EFR32MG13.zigbee",
+    "latest_version": 16789248,
+    "state": "available"
+   }
+  },
+  "Ceiling Left": {
+   "brightness": 180,
+   "color": {
+    "h": 29,
+    "hue": 29,
+    "s": 89,
+    "saturation": 89,
+    "x": 0.4898146028839551,
+    "y": 0.4145571068894484
+   },
+   "color_mode": "xy",
+   "color_temp": 425,
+   "color_temp_startup": 447,
+   "effect": "none",
+   "effect_speed": 0.5019607843137255,
+   "linkquality": 138,
+   "state": "ON",
+   "update": {
+    "installed_version": 16780552,
+    "latest_release_notes": "Version: 18.0",
+    "latest_source": "https://raw.githubusercontent.com/Koenkk/zigbee-OTA/master/images/Hue/100B-0129-01001200-Light-EFR32MG26.zigbee",
+    "latest_version": 16781824,
+    "state": "available"
+   }
+  },
+  "Ceiling Right": {
+   "brightness": 140,
+   "color": {
+    "h": 28,
+    "hue": 28,
+    "s": 90,
+    "saturation": 90,
+    "x": 0.4938277256427863,
+    "y": 0.4149538414587625
+   },
+   "color_mode": "xy",
+   "color_temp": 432,
+   "color_temp_startup": 447,
+   "effect": "underwater",
+   "effect_speed": 0.5019607843137255,
+   "linkquality": 153,
+   "state": "ON",
+   "update": {
+    "installed_version": 16780552,
+    "latest_release_notes": "Version: 18.0",
+    "latest_source": "https://raw.githubusercontent.com/Koenkk/zigbee-OTA/master/images/Hue/100B-0129-01001200-Light-EFR32MG26.zigbee",
+    "latest_version": 16781824,
+    "state": "available"
+   }
+  },
+  "Hallway": {
+   "brightness": 254,
+   "color": {
+    "h": 40,
+    "hue": 40,
+    "s": 49,
+    "saturation": 49,
+    "x": 0.3804,
+    "y": 0.3767
+   },
+   "color_mode": "color_temp",
+   "color_temp": 250,
+   "color_temp_startup": 250,
+   "level_config": {
+    "on_level": "previous"
+   },
+   "linkquality": 138,
+   "power_on_behavior": "on",
+   "state": "ON",
+   "update": {
+    "installed_version": 74,
+    "latest_release_notes": null,
+    "latest_source": "https://raw.githubusercontent.com/Koenkk/zigbee-OTA/master/images/ThirdReality/Zigbee_A19_Bulb_OTA_V74_1.00.74.ota",
+    "latest_version": 74,
+    "state": "idle"
+   }
+  },
+  "Desk": {
+   "brightness": 127.5,
+   "color": {
+    "h": 32,
+    "hue": 32,
+    "s": 82,
+    "saturation": 82,
+    "x": 0.4599,
+    "y": 0.4106
+   },
+   "color_mode": "color_temp",
+   "color_temp": 370,
+   "color_temp_startup": 370,
+   "linkquality": 149,
+   "state": "ON"
+  },
+  "Air Purifier": {
+   "air_quality": "excellent",
+   "child_lock": "UNLOCK",
+   "device_age": 159611,
+   "fan_mode": "auto",
+   "fan_speed": 1,
+   "fan_state": "ON",
+   "filter_age": 198004,
+   "led_enable": true,
+   "linkquality": 123,
+   "pm25": 3,
+   "replace_filter": false,
+   "update": {
+    "installed_version": 69633,
+    "latest_release_notes": "https://ww8.ikea.com/ikeahomesmart/releasenotes/releasenotes.html",
+    "latest_source": "https://raw.githubusercontent.com/Koenkk/zigbee-OTA/master/images/IKEA/zingo-lds-starkvind_release_prod_v69633_2044addf-0a35-4845-b851-74df04ab3a76.ota",
+    "latest_version": 69633,
+    "state": "idle"
+   }
+  }
+ },
+ "info": {
+  "version": "2.13.0",
+  "coordinator": {
+   "type": "ZStack3x0"
+  },
+  "permit_join": false,
+  "config": {
+   "groups": {
+    "1": {
+     "friendly_name": "Living Room"
+    },
+    "2": {
+     "friendly_name": "Hallway Lights"
+    }
+   }
+  }
+ }
+}

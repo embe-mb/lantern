@@ -1,0 +1,61 @@
+# Lantern
+
+An Android app for a Zigbee home. It talks straight to
+[Zigbee2MQTT](https://www.zigbee2mqtt.io): no Home Assistant, Matter, Hue
+bridge, bridge emulator, cloud or account.
+
+- **Rooms** (Zigbee2MQTT groups) with one-tap scenes.
+- **Scenes** made by setting each light as it should look, animations
+  included, with the changes shown live on the lights.
+- **Hue animations** (candle, fireplace, underwater, …) with speed and base
+  color. Each light offers what it says it supports.
+- **Updates that say what they change**, from Philips' and IKEA's own release
+  notes, or from the maker's text in Zigbee2MQTT's index. When a maker has
+  published nothing, the app says that.
+- Pairing, naming, removing and settings for any device Zigbee2MQTT knows.
+
+## What it needs
+
+A phone has no Zigbee radio, so something at home must run the network: a
+Zigbee stick and Zigbee2MQTT 2.x with its web page (`frontend`) enabled. The
+app finds it on the home network, or takes the address you would open in a
+browser. Android 8 or newer.
+
+Set `frontend.auth_token` in Zigbee2MQTT if others use your network: without
+it, anyone who can open the page can control the lights. Do not expose the
+page to the internet.
+
+## How scenes work
+
+Zigbee keeps scenes inside the bulbs, but only on/off, brightness and color.
+The app writes such a scene to each light (so remotes and Home Assistant can
+use it) and keeps the rest, animations included, as a small text in the
+group's options in Zigbee2MQTT's `configuration.yaml` (`lantern_scenes`).
+Some lights have room for only a few scenes. When one refuses, the app
+remembers that and sets that light itself whenever the scene is used.
+
+Started from a remote, a scene therefore shows its colors but not its
+animations; those are started by the app.
+
+A color, a brightness and an animation are sent as separate messages. Sent
+together, Zigbee2MQTT starts the animation and then stops it with the color.
+
+## How rooms work
+
+A room command goes out once, to all lights together, and none confirms it.
+The app asks each light afterwards and repeats the command for any that missed
+it.
+
+## Internet use
+
+Only the release notes: the app reads philips-hue.com or ikea.com when a
+device of that make has an update waiting.
+
+## Building
+
+    bash tool/build_apk.sh          # out/lantern-android-<abi>.apk
+    flutter test
+    dart run tool/mock_hub.dart     # a pretend home on port 8080
+
+`keystore/` holds the signing key, made by the first build. Back it up:
+Android refuses an update signed with a different one.
