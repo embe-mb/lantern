@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
@@ -15,6 +16,24 @@ void main() {
   Device dev(String n) => Device(home.devices.cast<Json>().firstWhere((d) => d['friendly_name'] == n));
   final hue = File('test/fixtures/hue_notes.html').readAsStringSync();
   final ikea = File('test/fixtures/ikea_notes.html').readAsStringSync();
+  final third = File('test/fixtures/third_reality_notes.html').readAsStringSync();
+  Json product(int pid, String name) => {'vid': 4476, 'pid': pid, 'name': name, 'partNumber': 'LED$pid'};
+  final asked = <String>{};
+  ReleaseNotes everything({List index = const [], List older = const []}) => ReleaseNotes(fetch: (u) async {
+        asked.add(u);
+        if (u == hueNotesUrl) return hue;
+        if (u == ikeaNotesUrl) return ikea;
+        if (u == thirdRealityNotesUrl) return third;
+        if (u == firmwareIndexUrls.first) return jsonEncode(index);
+        if (u == firmwareIndexUrls.last) return jsonEncode(older);
+        final path = u.substring(matterLedgerUrl.length);
+        return jsonEncode(switch (path) {
+          '/models/4476' => {'vendorProducts': {'products': [product(1, 'KAJPLATS E27 CWS globe 1055lm'), product(2, 'KAJPLATS E27 WS globe 470lm')]}},
+          '/versions/4476/1' => {'modelVersions': {'softwareVersions': [16842752, 16908288]}},
+          '/versions/4476/1/16908288' => {'modelVersion': {'softwareVersionString': '1.2.0', 'releaseNotesUrl': ''}},
+          _ => throw StateError('not expected: $u'),
+        });
+      });
   ReleaseNotes notes() => ReleaseNotes(fetch: (u) async => u == hueNotesUrl ? hue : ikea);
 
   group('addresses', () {
@@ -105,6 +124,64 @@ void main() {
       expect(none.explanation, contains('has not published'));
       final off = await ReleaseNotes(fetch: (_) async => throw const SocketException('x')).lookUp(dev('Reading Lamp'), info('Reading Lamp'));
       expect(off.explanation, contains('could not be read'));
+    });
+    test('say what the running version does, and the closest one if it has none', () async {
+      final n = await everything().about(dev('Ceiling Left'), info('Ceiling Left')); // 1.126.9
+      expect(n.changes!.entries, isNotEmpty);
+      expect(n.current.entries.single.versions, contains('1.122.8'));
+      expect(n.current.explanation, contains('closest earlier'));
+      final k = await everything().about(dev('Air Purifier'), info('Air Purifier'));
+      expect(k.current.entries.single.versions, ['1.1.001']);
+      expect(k.changes, isNull);
+      expect(k.listed, isNull);
+    });
+    test('a bulb without a waiting file is recognized by the one it runs', () async {
+      final u = UpdateInfo({'state': 'idle', 'installed_version': 7, 'latest_version': 7, 'latest_source': null});
+      Json file(String id) => {'fileVersion': 7, 'url': 'https://x/Hue/100B-0$id-00000007-x.zigbee'};
+      final n = await everything(index: [file('112')]).about(dev('Reading Lamp'), u); // 1.163.1
+      expect(n.listed!.entries.single.versions, ['1.163.6']);
+      final unsure = await everything(index: [file('112'), file('129')]).about(dev('Reading Lamp'), u);
+      expect(unsure.listed, isNull, reason: 'two kinds of hardware fit');
+    });
+    test('Third Reality lists a version that is not offered', () async {
+      final n = await everything().about(dev('Hallway'), info('Hallway')); // 1.00.74
+      expect(n.listed!.entries.single.versions, ['1.00.80']);
+      expect(n.listed!.explanation, allOf(contains('does not offer it'), contains('several models')));
+      expect(n.current.explanation, contains('only keeps notes for its newest'));
+      UpdateInfo to(String v) => UpdateInfo({'state': 'available', 'installed_version': 74, 'latest_version': 80, 'latest_source': 'https://x/Bulb_$v.ota'});
+      final offered = await everything().about(dev('Hallway'), to('1.00.80'));
+      expect(offered.changes!.entries.single.versions, ['1.00.80']);
+      expect(offered.listed, isNull);
+      final between = await everything().about(dev('Hallway'), to('1.00.77'));
+      expect(between.changes!.entries, isEmpty);
+      expect(between.listed!.entries, isNotEmpty);
+    });
+    test('IKEA Matter bulbs show the newest version and why it cannot come', () async {
+      asked.clear();
+      final n = await everything().about(dev('Desk'), null);
+      expect(n.listed!.text, 'Version 1.2.0');
+      expect(n.listed!.explanation, contains('Matter hub'));
+      expect(asked.every((u) => u.startsWith(matterLedgerUrl)), isTrue, reason: 'no other maker is asked');
+    });
+    test('any other brand is looked up in both lists', () async {
+      final d = Device({...dev('Hallway').raw, 'manufacturer': 'Acme', 'definition': {'vendor': 'Acme', 'model': 'S1', 'supports_ota': true}});
+      Json file(int v, String? text, {int type = 5}) => {'fileVersion': v, 'imageType': type, 'manufacturerCode': 9, 'url': 'https://x/$type-$v.ota', 'releaseNotes': ?text};
+      final u = UpdateInfo({'state': 'available', 'installed_version': 1, 'latest_version': 2, 'latest_source': 'https://x/5-2.ota', 'latest_release_notes': 'New dimming'});
+      asked.clear();
+      final n = await everything(index: [file(2, 'New dimming'), file(1, 'Other thing', type: 6)], older: [file(1, 'Fixed joining')]).about(d, u);
+      expect(n.changes!.text, 'New dimming');
+      expect(n.current.text, 'Fixed joining');
+      expect(asked, firmwareIndexUrls.toSet());
+      final none = await everything().about(d, u);
+      expect(none.current.explanation, 'Acme has not published what this version does.');
+    });
+    test('failures can be tried again', () async {
+      var online = false;
+      final n = ReleaseNotes(fetch: (u) async => online ? third : throw const SocketException('x'));
+      expect((await n.about(dev('Hallway'), info('Hallway'))).unread, isTrue);
+      online = true;
+      n.retryUnread();
+      expect((await n.about(dev('Hallway'), info('Hallway'))).unread, isFalse);
     });
   });
 }

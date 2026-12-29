@@ -9,9 +9,11 @@ bridge, bridge emulator, cloud or account.
   included, with the changes shown live on the lights.
 - **Hue animations** (candle, fireplace, underwater, …) with speed and base
   color. Each light offers what it says it supports.
-- **Updates that say what they change**, from Philips' and IKEA's own release
-  notes, or from the maker's text in Zigbee2MQTT's index. When a maker has
-  published nothing, the app says that.
+- **Updates that say what they change**, and what the version you have now
+  does, for every device. Notes come from Philips', IKEA's and Third Reality's
+  own pages; for other brands from Zigbee2MQTT's firmware lists. When a maker
+  has published nothing, the app says that. It also says when a maker lists a
+  version that cannot be installed over Zigbee, as with IKEA's Matter bulbs.
 - Pairing, naming, removing and settings for any device Zigbee2MQTT knows.
 
 ## What it needs
@@ -55,8 +57,10 @@ deleted rooms, and those would otherwise turn up in a new room.
 
 ## Internet use
 
-Only the release notes: the app reads philips-hue.com or ikea.com when a
-device of that make has an update waiting.
+Only the release notes, and only when you look at a device's firmware. The app
+reads philips-hue.com, ikea.com or thirdreality.com if you have a device of that
+make, the public Matter ledger (on.dcl.csa-iot.org) for IKEA's Matter bulbs, and
+Zigbee2MQTT's firmware lists on GitHub for other brands.
 
 ## Building
 

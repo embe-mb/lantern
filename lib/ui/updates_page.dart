@@ -14,6 +14,21 @@ class UpdatesPage extends StatefulWidget {
 
 class _UpdatesPageState extends State<UpdatesPage> {
   int _checked = -1, _total = 0;
+  String? _seen;
+  Future<void> _allNotes = Future.value();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final hub = HubScope.of(context);
+    if (_seen == null) hub.releaseNotes.retryUnread();
+    final keys = [for (final d in hub.devices) ReleaseNotes.key(d, hub.update(d))].join('\n');
+    if (keys == _seen) return;
+    _seen = keys;
+    // The cards show their notes together, so the page grows once and not
+    // whenever another maker's page arrives.
+    _allNotes = Future.wait([for (final d in hub.devices) hub.releaseNotes.about(d, hub.update(d))]);
+  }
 
   Future<void> _checkAll() async {
     final hub = HubScope.of(context);
@@ -41,8 +56,11 @@ class _UpdatesPageState extends State<UpdatesPage> {
   Widget build(BuildContext context) {
     final hub = HubScope.of(context);
     final waiting = hub.withUpdates;
-    final current = hub.devices.where((d) => d.supportsOta && !waiting.contains(d)).toList();
-    final never = hub.devices.where((d) => !d.supportsOta).toList();
+    // Equal bulbs on the same version share a card.
+    final rest = <String, List<Device>>{};
+    for (final d in hub.devices) {
+      if (!waiting.contains(d)) (rest[ReleaseNotes.key(d, hub.update(d))] ??= []).add(d);
+    }
     final text = Theme.of(context).textTheme;
     final checking = _checked >= 0;
     return CustomScrollView(slivers: [
@@ -57,9 +75,10 @@ class _UpdatesPageState extends State<UpdatesPage> {
             TextButton(onPressed: checking ? null : _checkAll, child: Text(checking ? 'Checking $_checked of $_total' : 'Check now')),
           ]),
           const SizedBox(height: 8),
-          for (final d in waiting) Padding(padding: const EdgeInsets.only(bottom: 14), child: FirmwareCard(d, key: ValueKey(d.ieee), showName: true)),
-          if (current.isNotEmpty) ExpansionTile(title: Text('No update waiting (${current.length})'), children: [for (final d in current) ListTile(title: Text(d.name), trailing: Text(d.softwareBuild))]),
-          if (never.isNotEmpty) ExpansionTile(title: Text('Cannot be updated here (${never.length})'), children: [for (final d in never) ListTile(title: Text(d.name), subtitle: Text('Zigbee2MQTT has no update support for ${d.vendor} ${d.model}'))]),
+          for (final d in waiting) Padding(padding: const EdgeInsets.only(bottom: 14), child: FirmwareCard(d, key: ValueKey(d.ieee), title: d.name, after: _allNotes)),
+          if (waiting.isNotEmpty && rest.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(0, 10, 0, 10), child: Text('Your other devices', style: text.titleMedium)),
+          for (final same in rest.values)
+            Padding(padding: const EdgeInsets.only(bottom: 14), child: FirmwareCard(same.first, key: ValueKey(same.first.ieee), title: same.map((d) => d.name).join(', '), after: _allNotes)),
         ])),
       ),
     ]);
@@ -67,16 +86,21 @@ class _UpdatesPageState extends State<UpdatesPage> {
 }
 
 class FirmwareCard extends StatefulWidget {
-  const FirmwareCard(this.device, {super.key, this.showName = false});
+  const FirmwareCard(this.device, {super.key, this.title, this.after});
   final Device device;
-  final bool showName;
+
+  /// Shown when the card stands on its own, for one or more equal devices.
+  final String? title;
+
+  /// Holds the notes back until this is done.
+  final Future<void>? after;
   @override
   State<FirmwareCard> createState() => _FirmwareCardState();
 }
 
 class _FirmwareCardState extends State<FirmwareCard> {
-  Future<UpdateNotes>? _notes;
-  Object? _notesFor;
+  Future<FirmwareNotes>? _notes;
+  String? _notesFor;
   bool _checking = false;
 
   @override
@@ -86,22 +110,28 @@ class _FirmwareCardState extends State<FirmwareCard> {
     final u = hub.update(d);
     final text = Theme.of(context).textTheme;
     final pending = u != null && u.pending;
-    if (pending && _notesFor != u.latest) {
-      _notesFor = u.latest;
-      _notes = hub.releaseNotes.lookUp(d, u);
+    final key = ReleaseNotes.key(d, u);
+    if (_notesFor != key) {
+      _notesFor = key;
+      final found = hub.releaseNotes.about(d, u);
+      _notes = widget.after == null ? found : widget.after!.then((_) => found);
     }
+    void retry() => setState(() {
+          hub.releaseNotes.retryUnread();
+          _notesFor = null;
+        });
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (widget.showName) Text(d.name, style: text.titleLarge),
-          Text([if (widget.showName) d.product, if (d.softwareBuild.isNotEmpty) 'Now on ${d.softwareBuild}'].join('\n'), style: text.bodyMedium),
+          if (widget.title != null) Text(widget.title!, style: text.titleLarge),
+          Text([if (widget.title != null) d.product.isEmpty ? '${d.vendor} ${d.model}' : '${d.vendor} ${d.product}', if (d.softwareBuild.isNotEmpty) 'Now on ${d.softwareBuild}'].join('\n'), style: text.bodyMedium),
           if (!pending)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Row(children: [
-                Expanded(child: Text(!d.supportsOta ? 'Zigbee2MQTT cannot update this model.' : (u == null ? 'Not checked yet' : 'No update waiting'))),
-                if (d.supportsOta)
+                Expanded(child: Text(!d.supportsOta ? (matterOnly(d) ? 'Only updates through Matter' : 'Zigbee2MQTT cannot update this model') : (u == null ? 'Not checked yet' : 'No update waiting'))),
+                if (d.supportsOta && widget.title == null)
                   TextButton(
                     onPressed: _checking
                         ? null
@@ -113,15 +143,24 @@ class _FirmwareCardState extends State<FirmwareCard> {
                     child: Text(_checking ? 'Checking…' : 'Check now'),
                   ),
               ]),
-            )
-          else ...[
-            const SizedBox(height: 14),
-            Text('What changes', style: text.titleSmall),
-            FutureBuilder<UpdateNotes>(
-              future: _notes,
-              initialData: hub.releaseNotes.known(d, u),
-              builder: (_, s) => s.hasData ? _NotesView(s.data!, retry: () => setState(() => _notesFor = null)) : const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: LinearProgressIndicator()),
             ),
+          FutureBuilder<FirmwareNotes>(
+            future: _notes,
+            initialData: hub.releaseNotes.known(d, u),
+            builder: (_, s) {
+              final n = s.data;
+              if (n == null) return const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: LinearProgressIndicator());
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final (title, notes) in [('What the update changes', n.changes), ('What the current version does', n.current), ('Newer version, not available here', n.listed)])
+                  if (notes != null) ...[
+                    const SizedBox(height: 14),
+                    Text(title, style: text.titleSmall),
+                    _NotesView(notes, retry: retry),
+                  ],
+              ]);
+            },
+          ),
+          if (pending) ...[
             const SizedBox(height: 14),
             if (u.updating) ...[
               LinearProgressIndicator(value: u.progress > 0 ? u.progress / 100 : null),
