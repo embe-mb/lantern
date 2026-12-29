@@ -1,0 +1,3 @@
+# Scripts run in a Linux container and break with Windows line endings.
+* text=auto eol=lf
+*.png binary
