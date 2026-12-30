@@ -13,7 +13,7 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
-const {spawn} = require("node:child_process");
+const {execFileSync, spawn} = require("node:child_process");
 
 const source = fs.readFileSync(__filename, "utf8");
 const TOPIC = "bridge/lantern_update";
@@ -33,6 +33,23 @@ const writeJson = (file, value) => {
     fs.renameSync(`${file}.new`, file);
 };
 const versionOf = (dir) => readJson(path.join(dir, "package.json"))?.version;
+
+/**
+ * Whether somebody started Zigbee2MQTT by typing in a window, so nothing would
+ * start it again. On Windows a scheduled task has a (hidden) console as well;
+ * what tells it apart is session 0, where nobody can be signed in.
+ */
+function startedByHand() {
+    if (!process.stdout.isTTY) return false;
+    if (!WIN) return true;
+    try {
+        const tasklist = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tasklist.exe");
+        const row = execFileSync(tasklist, ["/fi", `PID eq ${process.pid}`, "/fo", "csv", "/nh"], {encoding: "utf8", windowsHide: true, timeout: 15000});
+        return !/^"[^"]*","\d+","[^"]*","0",/m.test(row);
+    } catch {
+        return true;
+    }
+}
 
 class Places {
     constructor(root, data) {
@@ -158,7 +175,7 @@ class LanternUpdate {
         if (env.SUPERVISOR_TOKEN || env.HASSIO_TOKEN) return "home_assistant";
         if (fs.existsSync("/.dockerenv") || fs.existsSync("/run/.containerenv") || env.KUBERNETES_SERVICE_HOST) return "container";
         if (readJson(path.join(this.at.root, "package.json"))?.name !== "zigbee2mqtt" || !fs.existsSync(path.join(this.at.root, ".git"))) return "no_git";
-        if (process.stdout.isTTY || env.NOTIFY_SOCKET) return "no_restart";
+        if (startedByHand() || env.NOTIFY_SOCKET) return "no_restart";
     }
 
     /** A device whose firmware is being written: stopping now would spoil it. */
